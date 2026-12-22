@@ -248,3 +248,25 @@ python batch_demo.py --file YOUR_LOCAL_FILE.tle --count 50 --days 1 --runs 5 --s
 عبارت‌های `YOUR_LOCAL_FILE.tle` و `YOUR_ISO_UTC_TIME` جای‌نگهدار هستند و باید جایگزین شوند. زمان مرجع هر داده و زمان تحلیل باید سازگار باشند. داده‌های قدیمی هشدار دارند. گزارش JSON شامل زمان‌های اجرا، نسخه کتابخانه‌ها، اطلاعات سیستم، اثر انگشت داده و پارامترهای سناریو است. CSV شامل پنجره‌های دسترسی هر ماهواره است. فایل‌های هم‌نام خروجی در اجرای بعدی بازنویسی می‌شوند. پوشش زمانی، اجتماع بازه‌هاست؛ پوشش هندسی تضمین ارتباط مخابراتی نیست. اندازه‌گیری حافظه و اعتبارسنجی مستقل در مراحل بعدی باقی مانده‌اند.
 
 مرجع API: https://rhodesmill.org/skyfield/api-satellites.html
+
+---
+
+# ASTRAVIS v0.8 — Scientific Validation Engine
+
+این نسخه ابزار اعتبارسنجی پنجره‌های دسترسی هندسی را اضافه می‌کند: سناریوی ثابت و قابل بازتولید، مقایسه یک‌به‌یک بر اساس شناسه و همپوشانی، MAE/RMSE/Max/Bias خطای AOS و LOS، شمارش گذر گم‌شده و اضافی، کنترل مرزها، کنترل کف حجم نمونه، ثبت هش فایل‌های مرجع و خروجی CSV/JSON. کدهای نسخه ۰٫۷ بدون تغییر باقی مانده‌اند.
+
+## اجرای سریع (PowerShell)
+
+```powershell
+.\.venv\Scripts\python.exe -m pip check
+.\.venv\Scripts\python.exe -m unittest discover -s tests -v
+.\.venv\Scripts\python.exe validation_demo.py self-check
+.\.venv\Scripts\python.exe validation_demo.py prepare
+.\.venv\Scripts\python.exe validation_demo.py compute
+```
+
+انتظار: 149 آزمون Python؛ در محیط ساخت 123 آزمون مستقل موفق شده‌اند. 26 آزمون وابسته به Skyfield هنوز در این نسخه اجرا نشده‌اند. Self-check: SELF_CHECK_OK و اختلاف ۲ و ۳ ثانیه در پنجره‌های دست‌ساز؛ این آزمون، اعتبارسنجی علمی مستقل نیست. `prepare` بیست پرونده فرضی (۱۰ ماهواره × دو ماسک) ایجاد می‌کند. نتیجه واقعی `compute` باید روی محیط کاربر سنجیده شود.
+
+راهنمای مفصل STK، رابط اختیاری Orekit مبتنی بر Java/Maven و فرمت CSV مرجع: [`validation_tools/README.md`](validation_tools/README.md). STK به نصب و مجوز مناسب نیاز دارد. رابط Orekit در محیط ساخت کامپایل یا اجرا نشده است. اعتبارسنجی مستقل تا دریافت نتایج واقعی هر مرجع باز باقی می‌ماند. هیچ مرجع ساختگی به عنوان STK یا Orekit معرفی نشده است.
+
+فایل‌های جدید: `validation.py`، `validation_demo.py`، `tests/test_validation.py`، `tests/test_validation_orbit.py` و پوشه `validation_tools/`. هیچ وابستگی جدید Python لازم نیست. خروجی‌ها در `output/validation/` ذخیره می‌شوند؛ فایل‌های خام و گزارش‌ها را بیرون از Git نگهداری کنید و شواهد منتخب را پس از بررسی در مستندات پروژه ثبت کنید.
