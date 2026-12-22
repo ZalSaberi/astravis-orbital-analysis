@@ -57,13 +57,16 @@ def main():
     p.add_argument('--count',type=int,default=10)
     p.add_argument('--rows',type=int,default=4)
     p.add_argument('--cols',type=int,default=4)
+    p.add_argument('--south',type=float,default=STATION.latitude_deg-1); p.add_argument('--north',type=float,default=STATION.latitude_deg+1)
+    p.add_argument('--west',type=float,default=STATION.longitude_deg-1); p.add_argument('--east',type=float,default=STATION.longitude_deg+1)
     a=p.parse_args()
+    if not (-89<a.south<a.north<89 and -180<=a.west<a.east<=180 and a.east-a.west<=180): p.error('Invalid non-polar rectangle')
     elements=synthetic_elements(a.count)
     start=ISS.epoch; end=start+timedelta(days=1)
     t=perf_counter()
-    sites=compare_sites(elements,{'Reference A':STATION,'Reference B':Station(35,-80)},start,end)
+    sites=compare_sites(elements,{'Reference A':Station((a.south+a.north)/2,(a.west+a.east)/2),'Reference B':Station(35,-80)},start,end)
     lat,lon=STATION.latitude_deg,STATION.longitude_deg
-    points=polygon_grid([(lat-1,lon-1),(lat-1,lon+1),(lat+1,lon+1),(lat+1,lon-1)],a.rows,a.cols)
+    points=polygon_grid([(a.south,a.west),(a.south,a.east),(a.north,a.east),(a.north,a.west)],a.rows,a.cols)
     region=analyze_region(elements,points,start,end)
     print('ASTRAVIS v0.5 | Synthetic historical geometric coverage (UTC)')
     for s in sites:
@@ -74,7 +77,7 @@ def main():
     print(f'Elapsed: {elapsed:.3f} s | Geometry only; not communication availability.')
     out=Path('output'); out.mkdir(exist_ok=True)
     write_csv(out/'coverage_sites.csv',map(metrics,sites))
-    write_csv(out/'coverage_region.csv',({**metrics(s),'area_weight':p.weight} for p,s in zip(points,region.sites)))
+    write_csv(out/'coverage_region.csv',({**metrics(s),'area_weight':p.weight,'south':p.bounds[0],'west':p.bounds[1],'north':p.bounds[2],'east':p.bounds[3]} for p,s in zip(points,region.sites)))
     c=sites[0].coverage
     write_csv(out/'coverage_timeline.csv',(dict(start_utc=s.start.isoformat(),end_utc=s.end.isoformat(),visible_count=s.count) for s in c.timeline))
     # Header-only CSV is valid if no gaps.
@@ -82,7 +85,7 @@ def main():
         w=csv.writer(f);w.writerow(['start_utc','end_utc','duration_s']);w.writerows((g.start.isoformat(),g.end.isoformat(),g.duration_s) for g in c.gaps)
     write_heatmap(out/'coverage_heatmap.svg',region)
     report=dict(data_kind='synthetic',satellites=a.count,start_utc=start.isoformat(),end_utc=end.isoformat(),threshold_deg=10,
-                grid_rows=a.rows,grid_cols=a.cols,samples=len(points),weighted_mean_percent=region.weighted_mean_percent,
+                grid_rows=a.rows,grid_cols=a.cols,bounds=[a.south,a.west,a.north,a.east],samples=len(points),weighted_mean_percent=region.weighted_mean_percent,
                 all_samples_percent=region.all_samples_percent,seconds=elapsed,formal_acceptance=False,sites=list(map(metrics,sites)))
     (out/'coverage_report.json').write_text(json.dumps(report,indent=2),encoding='utf-8')
     print('Reports: output/coverage_*.csv, coverage_heatmap.svg, coverage_report.json')

@@ -26,6 +26,7 @@ def main():
     p.add_argument('--lon', type=float, default=STATION.longitude_deg)
     p.add_argument('--height-m', type=float, default=STATION.height_m)
     p.add_argument('--threshold', type=float, default=10.0)
+    p.add_argument('--skyplot', action='store_true',help='Export one example pass skyplot, outside benchmark timing.')
     a = p.parse_args()
     if not 1 <= a.count <= 100 or not 1 <= a.runs <= 10:
         p.error('Count: 1..100; runs: 1..10.')
@@ -75,6 +76,16 @@ def main():
         for s in result.satellites:
             for x in s.passes:
                 w.writerow([s.catalog_id,s.name,x.window.start.isoformat(),x.window.end.isoformat(),x.window.duration_s,x.peak_time.isoformat(),x.peak_elevation_deg,x.window.clipped_start,x.window.clipped_end,s.age_warning])
+    if a.skyplot:
+        from core import TLE,OrbitEngine
+        with (out/f'{tag}_skyplot.csv').open('w',newline='',encoding='utf8') as f:
+            w=csv.writer(f); w.writerow(['catalog_id','time_utc','azimuth_deg','elevation_deg','range_km'])
+            selected=next(((el,sat.passes[0]) for el,sat in zip(els,result.satellites) if sat.passes),None)
+            if selected:
+                el,ps=selected; eng=OrbitEngine(el,station) if isinstance(el,TLE) else OrbitEngine.from_omm(el,station)
+                for i in range(61):
+                    t=ps.window.start+(ps.window.end-ps.window.start)*(i/60); look=eng.look(t)
+                    w.writerow([serialize(el)[0],t.isoformat(),look.azimuth_deg,look.elevation_deg,look.range_km])
     print('Reports:',out/f'{tag}.json',out/f'{tag}_passes.csv')
     return 2 if status=='FAIL' else 0
 

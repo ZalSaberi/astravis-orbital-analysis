@@ -1,0 +1,1 @@
+Run `python install_fonts.py` once with internet access. Downloads official OFL fonts into this directory; no administrator privileges or system font installation required. Restart ASTRAVIS. Until then fallback families are used. See individual OFL notices downloaded by the installer. Fonts are not included in this archive.

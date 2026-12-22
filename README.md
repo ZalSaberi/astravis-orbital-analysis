@@ -332,3 +332,7 @@ Launch `python astravis_app.py` using the project virtual environment. Install t
 
 ## v0.10.1 — Pleiades Visual Workspace
 Fixed viewport with scenario/results split, saved-report SVG charts, ML progress and separate execution log. See [UI update guide](UI-UPDATE-v0.10.1.md). Scientific engine files are unchanged. External validation and live 3D visualization remain separate milestones.
+
+## v0.11.0 — Satellite visualization
+
+New workspace: `Satellite visualization`. Interactive 2D ground tracks, CPU-rendered rotatable 3D Earth, skyplot, UTC playback, explicit public GP catalog sync and CSV/JSON export. See [TRACKING-v0.11.md](TRACKING-v0.11.md) for setup, limits and tests. Current-time estimates are not direct telemetry. Previous engines and dependencies remain unchanged.

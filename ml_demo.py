@@ -25,6 +25,10 @@ def main():
     report,rows=evaluate(samples)
     report['dataset_sha256']=meta['sha256']
     write_evaluation(out,report,rows)
+    if args.mode=='full':
+        from ml_predict import fit_model
+        fit_model(path,out/'forest.json')
+        print('Saved experimental forest (numeric JSON, verified dataset).')
     print('ASTRAVIS v0.9 | Experimental simulated geometric coverage')
     print(f"Rows: {report['rows']} | Train: {report['train_rows']} | Test: {report['test_rows']}")
     print(f"Groups: {len(report['train_groups'])} train / {len(report['test_groups'])} test; no overlap")

@@ -14,6 +14,7 @@ from .workspace import ROOT,PAGES,arguments,outputs,report_files,report_path,pre
 from .theme import stylesheet
 from .charts import views
 from .visual_widgets import Banner,ZoomChart,BrandArtwork
+from .tracking_page import TrackingPage
 from .fonts import setup_fonts,active as font_families
 from . import runs
 from PyQt6.QtWidgets import QFormLayout,QInputDialog
@@ -41,13 +42,13 @@ class MainWindow(QMainWindow):
         side=QFrame(); side.setObjectName('sidebar'); self.side=side; side.setFixedWidth(200); sl=QVBoxLayout(side); sl.setContentsMargins(10,9,10,9); sl.setSpacing(1)
         self.brand=BrandArtwork('logo'); sl.addWidget(self.brand,0,Qt.AlignmentFlag.AlignHCenter); sl.addSpacing(8)
         self.stack=QStackedWidget(); self.index={}
-        groups=[('WORKSPACE',[('home','Overview'),('catalog','Satellite catalog'),('orbit','Orbital mechanics'),('passes','Pass explorer'),('coverage','Regional coverage')]),('RESEARCH',[('dynamics','Orbit dynamics'),('sensitivity','Sensitivity lab'),('ml','Machine learning'),('validation','Validation')]),('SYSTEM',[('reports','Reports & exports'),('tests','Diagnostics')])]
+        groups=[('WORKSPACE',[('home','Overview'),('catalog','Satellite catalog'),('orbit','Orbital mechanics'),('tracking','Satellite visualization'),('passes','Pass explorer'),('coverage','Regional coverage')]),('RESEARCH',[('dynamics','Orbit dynamics'),('sensitivity','Sensitivity lab'),('ml','Machine learning'),('validation','Validation')]),('SYSTEM',[('reports','Reports & exports'),('tests','Diagnostics')])]
         for group,items in groups:
             sl.addWidget(label(group,'eyebrow'))
             for k,title in items:
                 b=button(title,lambda checked=False,k=k:self.navigate(k)); b.setObjectName('nav'); b.setCheckable(True); sl.addWidget(b); self.nav[k]=b; self.nav_titles[k]=title; b.setToolTip(title)
             sl.addSpacing(5)
-        sl.addStretch(); sl.addWidget(label('GROVITY / SEPEHR','eyebrow')); sl.addWidget(label('v0.10.3  •  Research preview','muted')); shell.addWidget(side)
+        sl.addStretch(); sl.addWidget(label('GROVITY / SEPEHR','eyebrow')); sl.addWidget(label('v0.11.0  •  Research preview','muted')); shell.addWidget(side)
         main=QVBoxLayout(); main.setSpacing(0); shell.addLayout(main,1)
         top=QFrame(); top.setObjectName('topbar'); tl=QHBoxLayout(top); tl.setContentsMargins(18,7,18,7)
         tl.addWidget(button('☰',self.toggle_sidebar)); self.crumb=label('Workspace / Overview','muted'); self.crumb.setMinimumWidth(0); self.crumb.setSizePolicy(QSizePolicy.Policy.Ignored,QSizePolicy.Policy.Preferred); tl.addWidget(self.crumb,1); tl.addStretch(); self.status=label('Ready • Offline workspace','status'); tl.addWidget(self.status)
@@ -56,6 +57,7 @@ class MainWindow(QMainWindow):
         self.progress=QProgressBar(); self.progress.setTextVisible(False); self.progress.hide(); main.addWidget(self.progress); main.addWidget(self.stack,1)
         self.add_page('home',self.home())
         for key in PAGES: self.add_page(key,self.module(key))
+        self.tracking=TrackingPage(); self.add_page('tracking',self.tracking)
         self.add_page('reports',self.reports()); self.apply_theme(); self.navigate('home')
     def apply_theme(self):
         QApplication.instance().setStyleSheet(stylesheet(self.theme))
@@ -75,6 +77,7 @@ class MainWindow(QMainWindow):
         for k,b in self.nav.items(): b.setChecked(k==key)
         if key=='home': self.refresh_home()
         if key=='reports': self.refresh_reports()
+        if key=='tracking' and self.tracking.process is None: self.tracking.reload()
         if key in self.chart_controls: self.refresh_charts(key)
     def base(self,title,desc):
         w=QWidget(); l=QVBoxLayout(w); l.setContentsMargins(18,12,18,12); l.setSpacing(8); l.addWidget(label(title,'headline')); l.addWidget(label(desc,'muted',True)); return w,l
@@ -399,6 +402,10 @@ class MainWindow(QMainWindow):
     def open_folder(self):
         path=ROOT/'output'; path.mkdir(exist_ok=True); QDesktopServices.openUrl(QUrl.fromLocalFile(str(path)))
     def closeEvent(self,event):
+        if self.tracking.process is not None:
+            ans=QMessageBox.question(self,'Tracking running','Cancel the tracking job and exit?')
+            if ans!=QMessageBox.StandardButton.Yes: event.ignore(); return
+            proc=self.tracking.process; self.tracking.cancel_job(); proc.waitForFinished(3000)
         if self.process is not None:
             ans=QMessageBox.question(self,'Analysis running','Cancel the current job and exit?')
             if ans!=QMessageBox.StandardButton.Yes: event.ignore(); return

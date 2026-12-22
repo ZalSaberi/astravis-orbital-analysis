@@ -13,6 +13,7 @@ def main():
     p.add_argument('--import-file',type=Path)
     p.add_argument('--fetch',type=int,help='Optional single NORAD catalog ID; no automatic retry')
     p.add_argument('--search',default='')
+    p.add_argument('--catalog-only',action='store_true',help='Only inspect catalog; no orbit demo.')
     args=p.parse_args(); cat=Catalog(args.db)
     print('ASTRAVIS v0.2 | Orbital Data Catalog')
     if args.import_file:
@@ -27,7 +28,7 @@ def main():
     print('Distinct objects:',len(cat.records(latest=True)))
     print('Stored element records:',len(cat.records()))
     print('Database:',Path(args.db).resolve())
-    if not args.import_file and args.fetch is None:
+    if not args.catalog_only and not args.import_file and args.fetch is None:
         # Use the historical fixture, never a current element set at historical time.
         r=next(r for r in cat.records(25544) if r.source=='Skyfield historical example')
         passes=OrbitEngine(r.element(),STATION).find_passes(START,END,30)

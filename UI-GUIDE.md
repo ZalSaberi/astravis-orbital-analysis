@@ -50,3 +50,7 @@ The next phase adds engineering visualization (actual map/ground tracks, charts,
 ## Release
 
 Only after the tests and manual GUI checks pass, freeze dependencies, commit the explicit UI files and push/tag v0.10.0. Preserve v0.9.0 as a separate commit and tag; never move an existing published tag. PyQt6 licensing should be reviewed before distributing a proprietary executable.
+
+### Satellite visualization (v0.11.0)
+
+Use the new workspace to build historical or catalog tracks, switch 2D/3D/Skyplot/Data, play UTC samples, rotate the globe, and zoom/pan the map. See TRACKING-v0.11.md. The dark scientific viewport is maintained in both application themes for track contrast.
