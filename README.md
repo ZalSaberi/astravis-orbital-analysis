@@ -1,3 +1,11 @@
+# ASTRAVIS v0.10.3 — Pleiades UI polish
+
+See [UI-POLISH-v0.10.3.md](UI-POLISH-v0.10.3.md) for the UI-only patch, checks and release commands.
+
+# ASTRAVIS v0.10.2 — Pleiades Product Overhaul
+
+See [UX-UPDATE-v0.10.2.md](UX-UPDATE-v0.10.2.md) for installation, font setup, independent run archives, prediction workflow, testing and known limitations. Launch `python astravis_app.py`.
+
 # ASTRAVIS v0.9 — Experimental Machine Learning Engine
 
 ## راهنمای نسخه ۰٫۹
@@ -321,3 +329,6 @@ python batch_demo.py --file YOUR_LOCAL_FILE.tle --count 50 --days 1 --runs 5 --s
 ## v0.10 — Pleiades Desktop Workspace
 
 Launch `python astravis_app.py` using the project virtual environment. Install the updated requirements first. See [UI-GUIDE.md](UI-GUIDE.md) for Windows setup, the full test procedure, design system, module capabilities and known limitations. The v0.9 UTC boundary hotfix is included. The native UI wraps the existing offline scientific CLI workflows using asynchronous QProcess jobs. External validation and advanced scientific visualization remain separate tasks.
+
+## v0.10.1 — Pleiades Visual Workspace
+Fixed viewport with scenario/results split, saved-report SVG charts, ML progress and separate execution log. See [UI update guide](UI-UPDATE-v0.10.1.md). Scientific engine files are unchanged. External validation and live 3D visualization remain separate milestones.

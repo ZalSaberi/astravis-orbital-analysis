@@ -1,0 +1,73 @@
+/* Native Qt Style Sheets (CSS-like). Palette: Pleiades. */
+QWidget { background: @BG@; color: @TEXT@; font-family: "$body$"; font-size: 13px; }
+QMainWindow, QStackedWidget, QScrollArea { background: @BG@; }
+QFrame#sidebar { background: @SIDE@; border-right: 1px solid @BORDER@; }
+QFrame#topbar { background: @SIDE@; border-bottom: 1px solid @BORDER@; }
+QFrame#panel { background: @CARD@; border: 1px solid @BORDER@; border-radius: 16px; }
+QFrame#hero { background: qlineargradient(x1:0,y1:0,x2:1,y2:1,stop:0 #443784,stop:0.33 #322B71,stop:0.67 #252266,stop:1 #1C1B5A); border: 1px solid #7366b2; border-radius: 20px; }
+QFrame#hero QLabel { color: #F5F3FF; background: transparent; }
+QLabel { background: transparent; }
+QLabel#brand { font-size: 23px; font-weight: 800; }
+QLabel#eyebrow { color: @MUTED@; font-size: 11px; font-weight: 700; }
+QLabel#headline { font-size: 29px; font-weight: 700; }
+QLabel#heroTitle { font-size: 32px; font-weight: 700; }
+QLabel#section { font-size: 17px; font-weight: 700; }
+QLabel#muted { color: @MUTED@; }
+QLabel#metric { font-size: 29px; font-weight: 700; color: @ACCENT@; }
+QLabel#status { color: @ACCENT@; font-weight: 600; }
+QPushButton { background: @CARD@; color: @TEXT@; border: 1px solid @BORDER@; border-radius: 9px; padding: 9px 14px; font-weight: 600; }
+QPushButton:hover { background: @HOVER@; border-color: @ACCENT@; }
+QPushButton:pressed { background: #443784; color: #fff; }
+QPushButton:disabled { color: @MUTED@; background: @SIDE@; border-color: @BORDER@; }
+QPushButton#primary { background: #7463cc; color: white; border: 1px solid #9583ef; }
+QPushButton#primary:hover { background: #8875e1; }
+QPushButton#primary:disabled { background: @SIDE@; color: @MUTED@; border: 1px solid @BORDER@; }
+QPushButton#nav { text-align: left; background: transparent; border: 1px solid transparent; padding: 10px 12px; font-weight: 500; }
+QPushButton#nav:hover { background: @HOVER@; }
+QPushButton#nav:checked { background: #443784; border-color: #786bb2; color: #fff; font-weight: 700; }
+QLineEdit, QSpinBox, QDoubleSpinBox, QComboBox, QPlainTextEdit, QTableWidget { background: @FIELD@; color: @TEXT@; border: 1px solid @BORDER@; border-radius: 8px; padding: 7px; selection-background-color: #7463cc; }
+QLineEdit:focus, QSpinBox:focus, QDoubleSpinBox:focus, QComboBox:focus { border: 1px solid @ACCENT@; }
+QComboBox QAbstractItemView { background: @CARD@; color: @TEXT@; selection-background-color: #7463cc; }
+QHeaderView::section { background: @SIDE@; color: @MUTED@; padding: 8px; border: 0; border-bottom: 1px solid @BORDER@; font-weight: 600; }
+QTableWidget { gridline-color: @BORDER@; alternate-background-color: @CARD@; }
+QProgressBar { background: @FIELD@; border: 0; border-radius: 4px; max-height: 7px; }
+QProgressBar::chunk { background: #a898ff; border-radius: 4px; }
+QScrollBar:vertical { width: 10px; background: transparent; }
+QScrollBar::handle:vertical { background: @BORDER@; border-radius: 4px; min-height: 24px; }
+QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical { height: 0; }
+QToolTip { background: @CARD@; color: @TEXT@; border: 1px solid @BORDER@; }
+
+/* Pleiades 0.10.1: compact, fixed viewport, responsive split panels. */
+QLabel#headline { font-size: 25px; }
+QLabel#heroTitle { font-size: 26px; }
+QLabel#metric { font-size: 24px; }
+QLabel#section { font-size: 16px; }
+QPushButton { padding: 6px 10px; }
+QPushButton#nav { padding: 6px 9px; }
+QLineEdit, QSpinBox, QDoubleSpinBox, QComboBox { padding: 4px 7px; }
+QTabWidget::pane { border: 1px solid @BORDER@; border-radius: 9px; background: @CARD@; }
+QTabBar::tab { background: @FIELD@; color: @MUTED@; padding: 7px 12px; border: 1px solid @BORDER@; border-top-left-radius: 6px; border-top-right-radius: 6px; }
+QTabBar::tab:selected { background: #443784; color: #F5F3FF; border-color: #9583EF; }
+QTabBar::tab:hover { color: @ACCENT@; }
+QSpinBox::up-button, QDoubleSpinBox::up-button, QSpinBox::down-button, QDoubleSpinBox::down-button { width: 15px; background: @HOVER@; }
+QSpinBox::up-arrow, QDoubleSpinBox::up-arrow { width: 7px; height: 7px; }
+QSpinBox::down-arrow, QDoubleSpinBox::down-arrow { width: 7px; height: 7px; }
+
+/* 0.10.2 typography and compact workstation */
+QWidget { font-size: 13px; }
+QLabel#brand { font-family: "$heading$"; font-size: 24px; font-weight: 700; }
+QLabel#headline { font-family: "$heading$"; font-size: 26px; font-weight: 600; }
+QLabel#section { font-size: 16px; font-weight: 600; }
+QLabel#metric { font-size: 26px; font-weight: 600; }
+QPushButton#nav { font-size: 13px; padding: 5px 8px; }
+QPlainTextEdit { font-family: "$mono$"; font-size: 12px; }
+QLabel#numeric { font-family: "$mono$"; font-size: 12px; }
+QFrame#panel { border-radius: 12px; }
+QTabBar::tab { padding: 6px 9px; }
+QTableWidget { padding: 0px; }
+QHeaderView::section { padding: 5px; }
+QPushButton { padding: 5px 9px; }
+QLabel#banner { background: #17163F; }
+
+/* 0.10.3: artwork has transparent canvas and a fixed layout footprint. */
+QSvgWidget#brandArtwork, QSvgWidget#footerArtwork { background: transparent; border: none; padding: 0px; }
