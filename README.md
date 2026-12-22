@@ -1,3 +1,93 @@
+# ASTRAVIS v0.6 — Orbital Dynamics & J2 Engine
+
+## راهنمای نسخه ۰٫۶
+چهار فایل جدید (`dynamics.py`، `dynamics_demo.py`، `tests/test_dynamics.py`، `tests/test_dynamics_orbit.py`) اضافه شدند؛ کد نسخه‌های پیشین تغییر نکرده است. فقط `requirements.txt` و مستندات به‌روزرسانی شده‌اند. پوشه‌های `.git`، `.venv`، `data` و فایل‌های `.gitignore` و `requirements-lock.txt` را حفظ کنید.
+
+در PowerShell از مفسر محیط مجازی پروژه استفاده کنید. برای نصب SciPy بدون تغییر نسخه‌های قبلاً آزموده‌شده، فایل قفل قبلی را به عنوان constraint بدهید. اگر نصب تعارض نسخه داشت، آن را نادیده نگیرید و خروجی خطا را بررسی کنید.
+
+```powershell
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt -c requirements-lock.txt
+.\.venv\Scripts\python.exe -m pip check
+.\.venv\Scripts\python.exe -m unittest discover -s tests -v
+.\.venv\Scripts\python.exe demo.py
+.\.venv\Scripts\python.exe dynamics_demo.py --hours 2 --step 60
+.\.venv\Scripts\python.exe dynamics_demo.py --hours 6 --step 60
+Get-Content output\dynamics_comparison.csv -TotalCount 6
+```
+
+معیار نسخه حاضر: ۱۰۸ آزمون (۹۳ قبلی و ۱۵ جدید). ۸۶ آزمون مستقل (۷۴ قبلی و ۱۲ جدید) در محیط ساخت با Python 3.13، NumPy 2.3.5 و SciPy 1.17.0 موفق شدند. ۲۲ آزمون وابسته به Skyfield (۱۹ قبلی، ۳ جدید) در محیط ساخت اجرا نشده‌اند؛ سناریوهای تاریخی کامل نیز هنوز اجرا نشده‌اند. نسخه ۰٫۵ طبق گزارش کاربر ۹۳ تست موفق داشته و روی GitHub منتشر شده است. در صورت موفقیت، فایل قفل وابستگی‌ها را پس از آزمون‌ها به‌روز کنید.
+
+### امکانات و حدود دامنه
+- حل معادلات حرکت دو جسمی و مدل گرانش J2 با `scipy.integrate.solve_ivp` و روش DOP853، با گام داخلی تطبیقی، `rtol=1e-10` و `atol=1e-11` و حداکثر گام داخلی ۱۲۰ ثانیه. `--step` فاصله نمونه‌های خروجی است.
+- واحدها km و s، زمان UTC، چارچوب غیرچرخان GCRS. محور تقارن J2 برای سادگی با محور ثابت z در GCRS منطبق فرض شده است؛ این تقریب مدل میدان گرانش دقیق زمین نیست.
+- بردار حالت اولیه هر دو مدل مستقیماً از خروجی SGP4 در همان زمان و همان چارچوب گرفته می‌شود، نه از تبدیل مستقیم عناصر متوسط TLE به عناصر لحظه‌ای.
+- مقایسه فاصله سه‌بعدی و اختلاف سرعت با SGP4 در زمان‌های یکسان؛ این مقادیر اختلاف مدل‌اند، نه خطای نسبت به واقعیت. برتری J2 نسبت به مدل دو جسمی در همه نمونه‌ها تضمین نمی‌شود.
+- کنترل بقای انرژی مدل، تکانه زاویه‌ای کامل در دو جسمی و فقط مؤلفه محوری در J2. تست مدار دایروی تحلیلی، گرادیان پتانسیل، شتاب استوایی و قطبی، برخورد با کره تقریبی زمین، ورودی‌ها و خروجی CSV.
+- محدودیت تحلیل ۲۴ ساعت و ۱۰۰۰۱ نمونه، بدون مانور، درگ جوی، فشار تابشی، گرانش اجرام ثالث و هارمونیک‌های بالاتر. برخورد با کره شعاع استوایی به معنی توقف محاسبه است؛ مدل برخورد دقیق با بیضوی زمین یا جو نیست.
+- تبدیل نقاط به WGS84 با Skyfield. نمونه اجرای CLI صرفاً ISS تاریخی است. این آزمون‌ها اعتبارسنجی مستقل STK/Orekit یا تضمین دقت واقعی مدار و دسترسی نیستند.
+
+### خروجی‌ها (در output/)
+`two_body_track.csv`، `j2_track.csv`، `sgp4_track.csv`، `dynamics_comparison.csv`.
+فایل‌های مسیر زمینی شامل زمان، عرض، طول و ارتفاع WGS84 هستند. فایل مقایسه اختلاف اندازه بردار موقعیت (km) و سرعت (km/s) هر مدل نسبت به SGP4 را دارد. در سناریوی ۲ ساعت با گام ۶۰ ثانیه، ۱۲۱ نمونه، و در سناریوی ۶ ساعت، ۳۶۱ نمونه انتظار می‌رود. اختلاف اولیه هر دو مدل باید صفر باشد. فایل‌های هم‌نام با اجرای جدید بازنویسی می‌شوند. مقادیر اختلاف پایانی تاریخی هنوز در محیط ساخت تعیین نشده‌اند.
+
+### انتشار بعد از موفقیت همه آزمون‌ها
+```powershell
+.\.venv\Scripts\python.exe -m pip freeze | Set-Content -Encoding ascii requirements-lock.txt
+git status --short
+git add README.md requirements.txt requirements-lock.txt dynamics.py dynamics_demo.py tests/test_dynamics.py tests/test_dynamics_orbit.py
+git diff --cached --stat
+git commit -m "feat: add two-body and J2 numerical orbit dynamics"
+git push origin main
+git tag -a v0.6.0 -m "ASTRAVIS v0.6.0 - Orbital dynamics and J2 engine"
+git push origin v0.6.0
+git status
+```
+
+مراجع: https://docs.scipy.org/doc/scipy/reference/generated/scipy.integrate.solve_ivp.html و https://rhodesmill.org/skyfield/api-position.html و https://rhodesmill.org/skyfield/coordinates.html
+
+---
+
+## آرشیو نسخه ۰٫۵ و نسخه‌های قبل (گزارش‌ها تاریخی‌اند)
+
+# ASTRAVIS v0.5 — Coverage Analysis Engine
+
+## راهنمای نسخه ۰٫۵
+چهار فایل جدید (`coverage_analysis.py`، `coverage_demo.py`، `tests/test_coverage_analysis.py`، `tests/test_coverage_orbit.py`) اضافه شده‌اند. فایل‌های کد قبلی بدون تغییر باقی مانده‌اند. وابستگی جدیدی لازم نیست. پوشه‌های `.venv`، `.git`، `data` و فایل‌های محلی `.gitignore` و `requirements-lock.txt` را حفظ کنید.
+
+```powershell
+python -m unittest discover -s tests -v
+python demo.py
+python coverage_demo.py --count 10 --rows 4 --cols 4
+```
+
+معیار نسخه حاضر: ۹۳ تست (۷۲ قبلی و ۲۱ جدید). ۷۴ تست مستقل در محیط ساخت موفق شده‌اند. ۱۹ تست وابسته به Skyfield و اجرای واقعی نمونه جدید در محیط ساخت انجام نشده‌اند؛ لازم است روی سیستم کاربر اجرا شوند. تست‌های نسخه ۰٫۴ طبق گزارش کاربر ۷۲/۷۲ موفق بوده‌اند. بیشینه زمان پنج اجرای آزمون فرضی ۵۰ ماهواره ۰٫۴۰۰ ثانیه و زمان آزمون فرضی ۱۰۰ ماهواره در ۷ روز ۲٫۸۸۱ ثانیه بود. این اعداد پذیرش رسمی RFP نیستند.
+
+### امکانات و حدود دامنه
+- `summarize`: پوشش زمانی، وقفه‌ها، انتظار تا اولین دسترسی، تعداد ماهواره‌های یکتا در دید، پوشش با حداقل N ماهواره، میانگین مدت گذر، خط زمانی دقیق بر اساس رخدادهای ورودی. بازه‌ها نیمه‌باز [start,end) هستند. در نبود گذر، انتظار تا دسترسی `None` است و میانگین مدت گذر صفر گزارش می‌شود. در نبود وقفه، میانگین/بیشینه وقفه صفر است.
+- `compare_sites`: مقایسه هندسی ایستگاه‌ها با سناریوی مشترک؛ از رتبه‌بندی کیفیت لینک خودداری می‌شود.
+- `polygon_grid` و `analyze_region`: نمونه‌برداری مرکز سلول برای چندضلعی ساده، بدون حفره و بدون عبور از نصف‌النهار ۱۸۰ درجه یا قطب؛ حداکثر ۱۰۰ سلول. وزن متناسب با مساحت کروی سلول کامل است؛ مرز چندضلعی تقریب زده می‌شود و پوشش هم‌زمان تمام نقاط نمونه به معنای پوشش قطعی کل منطقه نیست. شبکه متراکم‌تر می‌تواند نتیجه را تغییر دهد. ارتفاع زمینی در سناریو ثابت است.
+- نمونه اجرای آفلاین صرفاً تاریخی و فرضی است. خروجی SVG یک شبکه رنگی بدون نقشه پایه یا اینترنت است، نه نقشه عملیاتی. هیچ نتیجه‌ای تضمین ارتباط مخابراتی نیست. داده‌های واقعی، اعتبارسنجی مستقل و مدل لینک در این مرحله تأیید نشده‌اند.
+
+### خروجی‌ها (در output/)
+`coverage_sites.csv`، `coverage_region.csv`، `coverage_timeline.csv`، `coverage_gaps.csv`، `coverage_heatmap.svg`، `coverage_report.json`.
+خط زمانی و وقفه‌ها مربوط به ایستگاه Reference A هستند. نام فایل‌های خروجی ثابت است و با اجرای مجدد بازنویسی می‌شوند. در مثال ۱۰ ماهواره و شبکه ۴×۴ مستطیلی، ۱۶ نقطه نمونه انتظار می‌رود. برای نمونه تاریخی ISS با آستانه ۳۰ درجه، دو گذر با مجموع حدود ۳۴۴٫۶ ثانیه وجود دارد.
+
+### انتشار پس از موفقیت تست‌ها
+```powershell
+git status --short
+git add README.md coverage_analysis.py coverage_demo.py tests/test_coverage_analysis.py tests/test_coverage_orbit.py
+git diff --cached --stat
+git commit -m "feat: add geometric coverage analysis and regional sampling"
+git push origin main
+git tag -a v0.5.0 -m "ASTRAVIS v0.5.0 - Coverage analysis engine"
+git push origin v0.5.0
+```
+فایل‌های تولیدشده، محیط مجازی و دیتابیس محلی نباید منتشر شوند. هشدار سازگاری NumPy/Skyfield نسخه قبل همچنان ممکن است رخ دهد؛ وابستگی‌های آزموده‌شده محلی را تغییر نداده‌ایم.
+
+---
+
+## آرشیو مستندات نسخه‌های پیشین
+
 # ASTRAVIS v0.3 — Orbital Analysis
 
 ## راهنمای اجرای نسخه ۰٫۳
