@@ -1,3 +1,50 @@
+# ASTRAVIS v0.9 — Experimental Machine Learning Engine
+
+## راهنمای نسخه ۰٫۹
+چهار فایل جدید `ml_engine.py`، `ml_demo.py`، `tests/test_ml_engine.py` و `tests/test_ml_orbit.py` اضافه شده‌اند. `requirements.txt` و این راهنما به‌روز شده‌اند. سایر فایل‌های نسخه ۰٫۸ بدون تغییر حفظ شده‌اند. پوشه‌های `.git`، `.venv`، `data` و فایل‌های `.gitignore` و `requirements-lock.txt` را حذف نکنید.
+
+### طراحی علمی و دامنه
+- آزمایش آموزشی آفلاین برای تخمین درصد پوشش هندسی شبیه‌سازی‌شده؛ نه پیش‌بینی موقعیت واقعی، دسترسی ارتباطی، بهینه‌سازی منظومه یا جایگزینی SGP4. معیارهای رسمی ۳۰ ثانیه و ۱۰ ثانیه به موتور فیزیکی مربوط‌اند و از این مدل نتیجه‌گیری نمی‌شوند.
+- ۱۰۰ خانواده فرضی، هر کدام سه آستانه ۵، ۱۰ و ۲۰ درجه، در مجموع ۳۰۰ سناریو؛ هر خانواده یک ترکیب ثابت از ارتفاع اسمی، میل، عرض جغرافیایی، تعداد و فاز دارد. ارتفاع اسمی ۴۵۰ تا ۷۵۰ کیلومتر، میل ۴۰ تا ۷۰ درجه، عرض جغرافیایی منفی ۶۰ تا مثبت ۶۰ درجه، تعداد ۶، ۹، ۱۲، ۱۵ یا ۱۸ و فاز نسبی صفر تا یک. این مقادیر صرفاً دامنه یک آزمایش آموزشی هستند.
+- طول جغرافیایی و ارتفاع ایستگاه، سه صفحه مداری، تاریخ تاریخی ISS، و بازه ۲۴ ساعت ثابت‌اند. برچسب هر ردیف درصد پوشش اجتماع پنجره‌های دسترسی از موتور `batch.analyze_batch` و عناصر فرضی `sensitivity.fictional_elements` است. نمونه واقعی ماهواره یا داده مشاهده‌ای نیست.
+- تقسیم گروهی ۸۰/۲۰ با seed=42؛ همه ردیف‌های یک خانواده در یک طرف تقسیم قرار می‌گیرند. برای ۳۰۰ ردیف، ۲۴۰ ردیف آموزش و ۶۰ ردیف آزمون. برای اجرای کوچک ۳۶ ردیف، ۲۷ آموزش و ۹ آزمون. هیچ تنظیم ابرپارامتری بر اساس آزمون انجام نمی‌شود. این یک holdout ثابت است، نه اعتبارسنجی روی تاریخ‌ها یا منظومه‌های واقعی دیگر.
+- سه مدل: میانگین آموزش، رگرسیون خطی، و Random Forest با ۱۰۰ درخت، حداقل دو نمونه در برگ، seed ثابت و یک پردازشگر. پیش‌بینی هر مدل به ۰ تا ۱۰۰ محدود می‌شود و تعداد موارد محدودشده ثبت می‌شود. MAE و RMSE بر حسب واحد درصد، R² بدون واحد و زمان fit و پیش‌بینی دسته‌ای گزارش می‌شوند. R² برای برچسب ثابت null است. زمان میانگین هر ردیف از زمان دسته محاسبه می‌شود، نه اندازه‌گیری مستقل تک‌درخواست.
+- اگر جنگل تصادفی MAE کمتری از هر دو خط پایه داشته باشد، وضعیت `EXPERIMENTAL_RF_BETTER`، وگرنه `EXPERIMENTAL_RF_NOT_BETTER` است. هیچ‌کدام پذیرش رسمی یا تضمین تعمیم نیست. نتیجه منفی نیز نتیجه علمی معتبر آزمایش است. اجرای کوچک همیشه `SMOKE_ONLY` است. اهمیت ویژگی جنگل به معنای علیت نیست.
+- فایل CSV و مشخصات داده همراه SHA-256 برای تشخیص تغییر تصادفی و بازتولید طرح نگهداری می‌شوند؛ هش اثبات منشأ مستقل برچسب نیست. مدل در حافظه آموزش داده می‌شود و پیش‌بینی داده آزمون ثبت می‌شود؛ عمداً فایل pickle/joblib و رابط پیش‌بینی عملیاتی جداگانه اضافه نشده است.
+
+### اجرا (PowerShell)
+```powershell
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt -c requirements-lock.txt
+.\.venv\Scripts\python.exe -m pip check
+.\.venv\Scripts\python.exe -m unittest discover -s tests -v
+.\.venv\Scripts\python.exe demo.py
+.\.venv\Scripts\python.exe ml_demo.py --mode smoke
+.\.venv\Scripts\python.exe ml_demo.py --mode full
+Get-Content output\ml\full\metrics.json
+Get-Content output\ml\full\predictions.csv -TotalCount 6
+```
+اگر نصب با نسخه‌های قفل‌شده تعارض داشت، خروجی خطا را بررسی کنید؛ فایل قفل را پیش از موفقیت آزمون‌ها تغییر ندهید. برای استفاده دوباره از داده تولیدشده: `python ml_demo.py --mode full --reuse` (با مفسر محیط مجازی). فایل‌های هر حالت در `output/ml/smoke/` یا `output/ml/full/` قرار می‌گیرند: `dataset.csv`، `dataset.meta.json`، `metrics.json`، `predictions.csv`. اجرای مجدد همان حالت خروجی را بازنویسی می‌کند.
+
+### وضعیت آزمون‌ها
+۱۶۸ آزمون تعریف شده (۱۴۹ قبلی و ۱۹ جدید). ۱۴۰ آزمون مستقل (۱۲۳ قبلی و ۱۷ جدید) در محیط ساخت با Python 3.13، NumPy 2.3.5، SciPy 1.17.0 و Scikit-learn 1.8.0 موفق شدند. ۲۸ آزمون وابسته به Skyfield (۲۶ قبلی و ۲ جدید) در محیط ساخت اجرا نشده‌اند. برای بررسی خط لوله ML در تست مستقل از برچسب مصنوعی دست‌ساز استفاده شده که نتیجه علمی شبیه‌سازی نیست و داده آن منتشر نشده است. هیچ عدد عملکرد مدل روی داده فیزیکی هنوز اندازه‌گیری نشده است. اعتبارسنجی مستقل STK/Orekit نیز جداگانه در انتظار اجرای واقعی است.
+
+### انتشار پس از موفقیت تست و دموها
+```powershell
+.\.venv\Scripts\python.exe -m pip freeze | Set-Content -Encoding ascii requirements-lock.txt
+git status --short
+git add README.md requirements.txt requirements-lock.txt ml_engine.py ml_demo.py tests/test_ml_engine.py tests/test_ml_orbit.py
+git diff --cached --stat
+git commit -m "feat: add experimental grouped coverage regression and ML evaluation"
+git push origin main
+git tag -a v0.9.0 -m "ASTRAVIS v0.9.0 - Experimental machine learning engine"
+git push origin v0.9.0
+git status
+```
+خروجی‌های محلی و محیط مجازی را به مخزن اضافه نکنید. اگر مدل جنگل از خطوط پایه بهتر نبود، وضعیت واقعی را حفظ کنید؛ انتشار ابزار ارزیابی به بهتر بودن جنگل وابسته نیست.
+
+---
+## آرشیو راهنماهای نسخه‌های قبلی (نتایج تاریخی)
+
 # ASTRAVIS v0.7 — Constellation & Sensitivity Analysis
 
 ## راهنمای نسخه ۰٫۷
@@ -270,3 +317,7 @@ python batch_demo.py --file YOUR_LOCAL_FILE.tle --count 50 --days 1 --runs 5 --s
 راهنمای مفصل STK، رابط اختیاری Orekit مبتنی بر Java/Maven و فرمت CSV مرجع: [`validation_tools/README.md`](validation_tools/README.md). STK به نصب و مجوز مناسب نیاز دارد. رابط Orekit در محیط ساخت کامپایل یا اجرا نشده است. اعتبارسنجی مستقل تا دریافت نتایج واقعی هر مرجع باز باقی می‌ماند. هیچ مرجع ساختگی به عنوان STK یا Orekit معرفی نشده است.
 
 فایل‌های جدید: `validation.py`، `validation_demo.py`، `tests/test_validation.py`، `tests/test_validation_orbit.py` و پوشه `validation_tools/`. هیچ وابستگی جدید Python لازم نیست. خروجی‌ها در `output/validation/` ذخیره می‌شوند؛ فایل‌های خام و گزارش‌ها را بیرون از Git نگهداری کنید و شواهد منتخب را پس از بررسی در مستندات پروژه ثبت کنید.
+
+## v0.10 — Pleiades Desktop Workspace
+
+Launch `python astravis_app.py` using the project virtual environment. Install the updated requirements first. See [UI-GUIDE.md](UI-GUIDE.md) for Windows setup, the full test procedure, design system, module capabilities and known limitations. The v0.9 UTC boundary hotfix is included. The native UI wraps the existing offline scientific CLI workflows using asynchronous QProcess jobs. External validation and advanced scientific visualization remain separate tasks.

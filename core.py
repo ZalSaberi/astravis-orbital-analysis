@@ -92,6 +92,38 @@ def validate_interval(start, end):
     return start, end
 
 
+# Skyfield 1.53 searches in floating-point TT Julian days. Converting a
+# returned endpoint back to a Python UTC datetime can shift it by a few
+# microseconds. Only normalize that narrow numerical fringe at the adapter;
+# pair_events() remains strict for all callers.
+EVENT_BOUNDARY_TOLERANCE = timedelta(milliseconds=1)
+
+
+def normalize_search_events(start, end, events):
+    """Clamp only tiny out-of-interval search results; reject larger errors."""
+    start, end = validate_interval(start, end)
+    normalized = []
+    for t, code in events:
+        t, code = as_utc(t), int(code)
+        if code not in (0, 1, 2):
+            raise ValueError('Unknown event code.')
+        if t < start or t > end:
+            boundary = start if t < start else end
+            delta = abs(t - boundary)
+            if delta > EVENT_BOUNDARY_TOLERANCE:
+                raise ValueError(
+                    f'Event outside analysis interval: code={code}, '
+                    f'event={t.isoformat()}, start={start.isoformat()}, '
+                    f'end={end.isoformat()}, offset_s={delta.total_seconds():.6f}')
+            warnings.warn(
+                f'Skyfield event boundary normalized: code={code}, '
+                f'offset_s={delta.total_seconds():.6f}',
+                RuntimeWarning, stacklevel=2)
+            t = boundary
+        normalized.append((t, code))
+    return normalized
+
+
 def pair_events(start, end, events, initially_visible):
     """Pair rise (0) and set (2); culmination (1) is not a boundary."""
     start, end = validate_interval(start, end)
@@ -181,7 +213,8 @@ class OrbitEngine:
         t, codes = self.satellite.find_events(
             self.station, self.ts.from_datetime(start), self.ts.from_datetime(end),
             altitude_degrees=min_elevation_deg)
-        events = [(as_utc(ti.utc_datetime()), int(code)) for ti, code in zip(t, codes)]
+        events = normalize_search_events(
+            start, end, ((ti.utc_datetime(), code) for ti, code in zip(t, codes)))
         windows = pair_events(start, end, events, initially_visible)
         result = []
         for window in windows:
