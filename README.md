@@ -336,3 +336,18 @@ Fixed viewport with scenario/results split, saved-report SVG charts, ML progress
 ## v0.11.0 — Satellite visualization
 
 New workspace: `Satellite visualization`. Interactive 2D ground tracks, CPU-rendered rotatable 3D Earth, skyplot, UTC playback, explicit public GP catalog sync and CSV/JSON export. See [TRACKING-v0.11.md](TRACKING-v0.11.md) for setup, limits and tests. Current-time estimates are not direct telemetry. Previous engines and dependencies remain unchanged.
+
+## v0.11.1 — Blue Marble & online tracking
+
+Photographic NASA Blue Marble texture, smoother CPU globe rendering, optional date-labelled NASA GIBS daily imagery and one-click public catalog sync followed by current-time propagation. See [TRACKING-v0.11.1.md](TRACKING-v0.11.1.md). Scientific engines unchanged; historical imagery and current SGP4 predictions are independent and are not live spacecraft telemetry.
+
+## v0.12.0 — Online Data Center
+
+Explicit public GP group or ID sync; persistent global cooldown and manual review of failed/interrupted requests; offline inventory and approximate LEO filter; selected OMM snapshots feed point and regional analyses. See [DATA-CENTER-v0.12.md](DATA-CENTER-v0.12.md) for recovery, Windows testing and usage. No new dependencies. External network/Qt/SGP4 integration and formal scientific acceptance require separate verification.
+
+## v0.13.0 — Civil Emergency Communication Planner
+
+Adds a hypothetical civil disaster geometric-access workspace, explicit synthetic/local-file input modes, three sample sites and sampled regional grid, seven visual views, detailed offline reports, and a clearer local catalog search summary. Does not provide a communication service, actual rescue instructions, or independent acceptance. See [EMERGENCY-v0.13.md](EMERGENCY-v0.13.md) for limitations and Windows tests.
+
+## v0.14.0 — Scientific acceptance evidence
+Offline audit of frozen archival evidence with supplementary duration and peak-elevation errors, reference integrity checks, submitted benchmark review and a validation dashboard. No formal certification or independent reference results included. See [SCIENTIFIC-ACCEPTANCE-v0.14.md](SCIENTIFIC-ACCEPTANCE-v0.14.md).

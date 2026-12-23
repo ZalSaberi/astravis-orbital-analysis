@@ -54,3 +54,16 @@ Only after the tests and manual GUI checks pass, freeze dependencies, commit the
 ### Satellite visualization (v0.11.0)
 
 Use the new workspace to build historical or catalog tracks, switch 2D/3D/Skyplot/Data, play UTC samples, rotate the globe, and zoom/pan the map. See TRACKING-v0.11.md. The dark scientific viewport is maintained in both application themes for track contrast.
+
+### Blue Marble & online tracking (v0.11.1)
+Choose the Earth layer below the visualization. Fetch NASA image requests a dated daily composite; switch back to the offline Blue Marble texture any time. Sync & track online fetches public orbital elements once and builds the requested current-time track. See TRACKING-v0.11.1.md.
+
+### Online Data Center (v0.12.0)
+Open Satellite catalog → Online Data Center to inspect cache age and fetch status, explicitly sync one public group or ID, or review interrupted requests after cooldown. Select OMM rows and send the snapshot to Pass Explorer or Regional coverage. The data source must be inspected; geometry does not establish a working radio link. See DATA-CENTER-v0.12.md.
+
+### Emergency planner (v0.13.0)
+
+Workspace → Emergency planner. Run the default fictional historical research case, or explicitly load a compatible local file via Advanced settings or Online Data Center. Select a visual result and open Reports for full CSVs. The catalog now shows matching counts and a graphic local-search summary; no match is not a download failure. See EMERGENCY-v0.13.md. All results are geometric research estimates only.
+
+## v0.14.0 — Scientific acceptance
+Validation > Audit submitted evidence; Visual results > Acceptance dashboard. The dashboard reads canonical sealed files under `output/validation` and recomputes comparison status; no certification is implied. See SCIENTIFIC-ACCEPTANCE-v0.14.md.

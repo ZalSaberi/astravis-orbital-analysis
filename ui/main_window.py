@@ -17,6 +17,8 @@ from .visual_widgets import Banner,ZoomChart,BrandArtwork
 from .tracking_page import TrackingPage
 from .fonts import setup_fonts,active as font_families
 from . import runs
+from .overview_identity import creator_card, navigation_area, add_rfp_requirements, recorded_tests, recorded_validation
+# ASTRAVIS_OVERVIEW_IDENTITY_V1
 from PyQt6.QtWidgets import QFormLayout,QInputDialog
 
 
@@ -40,15 +42,51 @@ class MainWindow(QMainWindow):
         self.theme='dark'; self.nav={}; self.run_buttons=[]; self.forms={}; self.logs={}; self.process=None; self.cancelled=False; self.active=None; self.expected=[]; self.result_tabs={}; self.chart_controls={}; self.chart_data={}; self.chart_hints={}; self.last_values={}; self.run_folder=None; self.current_roots={}; self.data_tables={}; self.table_filters={}; self.result_labels={}; self.last_action=None; self.side_collapsed=False; self.pred_fields={}; self.nav_titles={}
         host=QWidget(); self.setCentralWidget(host); shell=QHBoxLayout(host); shell.setContentsMargins(0,0,0,0); shell.setSpacing(0)
         side=QFrame(); side.setObjectName('sidebar'); self.side=side; side.setFixedWidth(200); sl=QVBoxLayout(side); sl.setContentsMargins(10,9,10,9); sl.setSpacing(1)
-        self.brand=BrandArtwork('logo'); sl.addWidget(self.brand,0,Qt.AlignmentFlag.AlignHCenter); sl.addSpacing(8)
+        # ASTRAVIS custom sidebar branding
+        from PyQt6.QtGui import QPixmap
+
+        self.brand = QLabel()
+        self.brand.setObjectName("sidebarLogo")
+        self.brand.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.brand.setFixedSize(145, 145)
+        self.brand.setStyleSheet(
+            "background: transparent; border: none; padding: 0px;"
+        )
+        self.brand.setAccessibleName("ASTRAVIS")
+        self.brand.setToolTip("ASTRAVIS | Orbital Analysis Studio")
+
+        logo_pixmap = QPixmap(
+            str(ROOT / "assets" / "branding" / "logo_square.png")
+        )
+
+        if not logo_pixmap.isNull():
+            dpr = max(2.0, self.devicePixelRatioF())
+            scaled_logo = logo_pixmap.scaled(
+                round(141 * dpr),
+                round(141 * dpr),
+                Qt.AspectRatioMode.KeepAspectRatio,
+                Qt.TransformationMode.SmoothTransformation
+            )
+            scaled_logo.setDevicePixelRatio(dpr)
+            self.brand.setPixmap(scaled_logo)
+        else:
+            self.brand.setText("ASTRAVIS")
+
+        sl.addWidget(
+            self.brand, 0,
+            Qt.AlignmentFlag.AlignHCenter
+        )
+        sl.addSpacing(6)
+
         self.stack=QStackedWidget(); self.index={}
-        groups=[('WORKSPACE',[('home','Overview'),('catalog','Satellite catalog'),('orbit','Orbital mechanics'),('tracking','Satellite visualization'),('passes','Pass explorer'),('coverage','Regional coverage')]),('RESEARCH',[('dynamics','Orbit dynamics'),('sensitivity','Sensitivity lab'),('ml','Machine learning'),('validation','Validation')]),('SYSTEM',[('reports','Reports & exports'),('tests','Diagnostics')])]
+        groups=[('WORKSPACE',[('home','Overview'),('catalog','Satellite catalog'),('orbit','Orbital mechanics'),('tracking','Satellite visualization'),('passes','Pass explorer'),('coverage','Regional coverage'),('emergency','Emergency planner')]),('RESEARCH',[('dynamics','Orbit dynamics'),('sensitivity','Sensitivity lab'),('ml','Machine learning'),('validation','Validation')]),('SYSTEM',[('reports','Reports & exports'),('tests','Diagnostics')])]
+        nav_layout = navigation_area(sl)
         for group,items in groups:
-            sl.addWidget(label(group,'eyebrow'))
+            nav_layout.addWidget(label(group,'eyebrow'))
             for k,title in items:
-                b=button(title,lambda checked=False,k=k:self.navigate(k)); b.setObjectName('nav'); b.setCheckable(True); sl.addWidget(b); self.nav[k]=b; self.nav_titles[k]=title; b.setToolTip(title)
-            sl.addSpacing(5)
-        sl.addStretch(); sl.addWidget(label('GROVITY / SEPEHR','eyebrow')); sl.addWidget(label('v0.11.0  •  Research preview','muted')); shell.addWidget(side)
+                b=button(title,lambda checked=False,k=k:self.navigate(k)); b.setObjectName('nav'); b.setCheckable(True); nav_layout.addWidget(b); self.nav[k]=b; self.nav_titles[k]=title; b.setToolTip(title)
+            nav_layout.addSpacing(5)
+        nav_layout.addStretch(); self.creator_info = creator_card('v0.14.0'); sl.addWidget(self.creator_info); shell.addWidget(side)
         main=QVBoxLayout(); main.setSpacing(0); shell.addLayout(main,1)
         top=QFrame(); top.setObjectName('topbar'); tl=QHBoxLayout(top); tl.setContentsMargins(18,7,18,7)
         tl.addWidget(button('☰',self.toggle_sidebar)); self.crumb=label('Workspace / Overview','muted'); self.crumb.setMinimumWidth(0); self.crumb.setSizePolicy(QSizePolicy.Policy.Ignored,QSizePolicy.Policy.Preferred); tl.addWidget(self.crumb,1); tl.addStretch(); self.status=label('Ready • Offline workspace','status'); tl.addWidget(self.status)
@@ -78,6 +116,7 @@ class MainWindow(QMainWindow):
         if key=='home': self.refresh_home()
         if key=='reports': self.refresh_reports()
         if key=='tracking' and self.tracking.process is None: self.tracking.reload()
+        if key=='catalog': self.refresh_gp()
         if key in self.chart_controls: self.refresh_charts(key)
     def base(self,title,desc):
         w=QWidget(); l=QVBoxLayout(w); l.setContentsMargins(18,12,18,12); l.setSpacing(8); l.addWidget(label(title,'headline')); l.addWidget(label(desc,'muted',True)); return w,l
@@ -85,7 +124,7 @@ class MainWindow(QMainWindow):
         w,l=self.base('Mission overview','An integrated research workspace for historical and synthetic geometric orbital analysis.')
         hero=Banner(); self.hero=hero; l.addWidget(hero,3)
         self.cards=[]; row=hrow()
-        for name,value,desc in [('CAPACITY','100','Supported batch size'),('WINDOW','7 days','Maximum batch duration'),('ML TEST MAE','—','From local full report'),('VALIDATION','Pending','Reference evidence required')]:
+        for name,value,desc in [('ANALYSIS CAPACITY','100','RFP minimum: 50 satellites'),('ANALYSIS WINDOW','7 days','Configurable duration'),('SOFTWARE QUALITY','—','Last recorded test results'),('SCIENTIFIC VALIDATION','Pending','Independent reference')]:
             p,pl=panel(); pl.addWidget(label(name,'eyebrow')); val=label(value,'metric'); pl.addWidget(val); pl.addWidget(label(desc,'muted',True)); pl.setAlignment(Qt.AlignmentFlag.AlignTop); self.cards.append(val); row.addWidget(p,1)
         l.addLayout(row)
         bottom=hrow(); p,pl=panel(); pl.addWidget(label('Model comparison','section')); pl.addWidget(label('MAE • percentage points • lower is better','muted')); self.model_rows=[]
@@ -95,10 +134,10 @@ class MainWindow(QMainWindow):
         p,pl=panel(); pl.addWidget(label('Simulation performance','section')); self.bench_labels=[]
         for t in ('50 satellites / 1 day','100 satellites / 7 days'):
             r=hrow(); r.addWidget(label(t,'muted',True)); r.addStretch(); value=label('—','numeric'); r.addWidget(value); self.bench_labels.append(value); pl.addLayout(r)
-        pl.addWidget(label('Latest local benchmark · scenario dependent','muted',True)); pl.addStretch(); pl.addWidget(BrandArtwork('home'),0,Qt.AlignmentFlag.AlignHCenter)
+        pl.addWidget(label('Latest local timing · not formal acceptance','muted',True)); pl.addStretch(1); add_rfp_requirements(pl)
         bottom.addWidget(p,1); l.addLayout(bottom,2); return w
     def refresh_home(self):
-        metrics=model_metrics(); self.cards[2].setText(f'{metrics[-1][1]:.2f} pp' if metrics else '—')
+        metrics=model_metrics(); quality,detail=recorded_tests(ROOT); self.cards[2].setText(quality); self.cards[2].setToolTip(detail)
         for i,stem in enumerate(('batch_50_1d','batch_100_7d')):
             candidates=[ROOT/'output'/f'{stem}.json',*(ROOT/'output/runs').glob(f'passes-*/output/{stem}.json')]; valid=[]
             for f in candidates:
@@ -107,18 +146,7 @@ class MainWindow(QMainWindow):
                     info=json.loads(f.read_text()); valid.append((f.stat().st_mtime,float(info['max_seconds'])))
                 except (OSError,ValueError,TypeError,KeyError): pass
             self.bench_labels[i].setText(f'{max(valid)[1]:.3f} s' if valid else '—')
-        completed=[]
-        try:
-            from validation import digest
-            manifest=ROOT/'output/validation/manifest.json'; md=digest(manifest)
-            predicted=digest(ROOT/'output/validation/astravis.csv')
-            for provider in ('stk','orekit'):
-                path=ROOT/'output/validation'/f'{provider}_report.json'
-                if not path.exists(): continue
-                m=json.loads(path.read_text()); prov=m.get('reference_provenance',{})
-                if prov.get('manifest_sha256')==md and m.get('astravis_csv_sha256')==predicted: completed.append(provider)
-        except (OSError,ValueError,TypeError): pass
-        self.cards[3].setText(f'{len(completed)}/2 reports' if completed else 'Pending')
+        validation_status,validation_detail=recorded_validation(ROOT); self.cards[3].setText(validation_status); self.cards[3].setToolTip(validation_detail)
         scale=max([x[1] for x in metrics]+[1])
         for i,(val,bar) in enumerate(self.model_rows):
             val.setText(f'{metrics[i][1]:.3f} pp' if metrics else '—'); bar.setValue(round(1000*metrics[i][1]/scale) if metrics else 0)
@@ -139,6 +167,11 @@ class MainWindow(QMainWindow):
                 r=hrow(); r.setSpacing(4); r.addWidget(field,1); r.addWidget(button('Browse',lambda checked=False,f=field:self.browse(f))); group.addLayout(r)
             else: group.addWidget(field)
             if key=='passes' and name in ('runs','height','file','start'):
+                if name in ('file','start'): adv.addLayout(group,1 if name=='file' else 2,0,1,2)
+                else: adv.addLayout(group,0,advanced_count); advanced_count+=1
+            elif key=='emergency' and name in ('file','start','height'):
+                adv.addLayout(group,{'height':0,'file':1,'start':2}[name],0,1,2)
+            elif key=='coverage' and name in ('file','start','days','mask'):
                 if name in ('file','start'): adv.addLayout(group,1 if name=='file' else 2,0,1,2)
                 else: adv.addLayout(group,0,advanced_count); advanced_count+=1
             elif key=='orbit' and name=='start': adv.addLayout(group,0,0,1,2); advanced_count+=1
@@ -163,7 +196,7 @@ class MainWindow(QMainWindow):
         self.chart_controls[key]=(select,chart); select.currentIndexChanged.connect(lambda i,k=key:self.show_chart(k,i))
         tabs.addTab(chartpage,'Model performance' if key=='ml' else 'Visual results')
         log=QPlainTextEdit(); log.setReadOnly(True); log.setMinimumHeight(0); log.document().setMaximumBlockCount(4000); log.setPlaceholderText('Run an analysis to see live output here.'); self.logs[key]=log; tabs.addTab(log,'Execution log')
-        if key in ('catalog','orbit','passes','coverage','dynamics','sensitivity','validation'):
+        if key in ('catalog','orbit','passes','coverage','dynamics','sensitivity','validation','emergency'):
             tablepage=QWidget(); tablelayout=QVBoxLayout(tablepage); tablelayout.setContentsMargins(4,4,4,4)
             if key=='catalog': tablelayout.addWidget(button('Analyze selected record',self.analyze_selected_catalog,True))
             if key=='validation':
@@ -172,7 +205,23 @@ class MainWindow(QMainWindow):
             filt=QLineEdit(); filt.setPlaceholderText('Filter displayed rows'); tablelayout.addWidget(filt); self.table_filters[key]=filt
             table=QTableWidget(); table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers); table.setAlternatingRowColors(True); table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows); table.setSortingEnabled(True); table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Interactive); tablelayout.addWidget(table,1); self.data_tables[key]=table
             filt.textChanged.connect(lambda text,k=key:self.filter_table(k,text)); tabs.addTab(tablepage,'Records' if key=='catalog' else 'Data & details')
-            if key=='catalog': tabs.setCurrentIndex(2)
+            if key=='catalog':
+                center=QWidget(); centerl=QVBoxLayout(center); centerl.setContentsMargins(6,6,6,6)
+                centerl.addWidget(label('Online Data Center','section'))
+                centerl.addWidget(label('Public GP elements · manual requests · global two-hour cooldown. Geometry is not service availability.','muted',True))
+                row=hrow(); self.gp_group=QComboBox()
+                from celestrak import GROUPS
+                for code,title in GROUPS.items(): self.gp_group.addItem(title,code)
+                row.addWidget(self.gp_group,1)
+                sync=button('Sync group',lambda:self.run('catalog','gp_group'),True); row.addWidget(sync); self.run_buttons.append(sync); centerl.addLayout(row)
+                row=hrow(); self.gp_id=QSpinBox(); self.gp_id.setRange(1,999999999); self.gp_id.setValue(25544); row.addWidget(self.gp_id,1)
+                sync=button('Sync ID',lambda:self.run('catalog','gp_id')); row.addWidget(sync); self.run_buttons.append(sync); centerl.addLayout(row)
+                row=hrow(); row.addWidget(button('Refresh status',self.refresh_gp)); recover=button('Review failed request…',self.review_gp); row.addWidget(recover); self.run_buttons.append(recover); centerl.addLayout(row)
+                self.gp_status=label('—','muted',True); centerl.addWidget(self.gp_status)
+                self.gp_table=QTableWidget(); self.gp_table.setColumnCount(6); self.gp_table.setHorizontalHeaderLabels(['NORAD ID','Name','Epoch UTC','Age (days)','Format','LEO proxy']); self.gp_table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows); self.gp_table.setSelectionMode(QAbstractItemView.SelectionMode.ExtendedSelection); self.gp_table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers); self.gp_table.setAlternatingRowColors(True); centerl.addWidget(self.gp_table,1)
+                row=hrow(); self.gp_days=QSpinBox(); self.gp_days.setRange(1,7); row.addWidget(label('Days','muted')); row.addWidget(self.gp_days); row.addWidget(button('Pass Explorer',lambda:self.gp_to_passes(),True),1); row.addWidget(button('Regional coverage',lambda:self.gp_to_passes(target='coverage')),1); centerl.addLayout(row)
+                centerl.addWidget(button('Emergency planner',lambda:self.gp_to_passes(target='emergency')))
+                tabs.addTab(center,'Online Data Center'); tabs.currentChanged.connect(lambda i: self.refresh_gp() if i==3 else None); tabs.setCurrentIndex(3)
         if key=='ml':
             pred=QWidget(); predl=QVBoxLayout(pred); predl.setContentsMargins(6,6,6,6); predl.addWidget(label('Prediction Studio','headline')); predl.addWidget(label('Experimental estimate · 24 h · 3 planes · fixed historical longitude and epoch.','muted',True))
             grid=QGridLayout()
@@ -197,6 +246,38 @@ class MainWindow(QMainWindow):
             signal=field.currentTextChanged if isinstance(field,QComboBox) else field.valueChanged if isinstance(field,(QSpinBox,QDoubleSpinBox)) else field.editingFinished
             signal.connect(lambda *args,k=key:self.form_changed(k))
         content.addWidget(p,3); return w
+    def refresh_gp(self):
+        from catalog import Catalog
+        from data_center import inventory
+        try:
+            info=inventory(Catalog(ROOT/'data/catalog.sqlite3')); st=info['fetch']; wait=round(st['wait_seconds']/60,1)
+            self.gp_status.setText(f"Objects: {info['objects']} | Fresh: {info['fresh']} | Fresh LEO proxy: {info['fresh_leo']}\nGP: {st['state']} | Wait: {wait} min | {st['detail'] or 'No request yet'}")
+            self.gp_table.setRowCount(len(info['satellites']))
+            for i,r in enumerate(info['satellites']):
+                for j,v in enumerate((r['id'],r['name'],r['epoch'],f"{r['age_days']:.2f}",r['format'],'Yes' if r['leo_proxy'] else 'No')):
+                    item=QTableWidgetItem(str(v)); item.setToolTip(r['source']); self.gp_table.setItem(i,j,item)
+        except Exception as exc: self.gp_status.setText(str(exc))
+    def review_gp(self):
+        if self.process is not None or self.tracking.process is not None:return
+        from catalog import Catalog
+        from celestrak import acknowledge_failure
+        if QMessageBox.question(self,'Review failed request','Confirm all other GP downloads are stopped and you have reviewed the provider error. This does not send a request.')!=QMessageBox.StandardButton.Yes:return
+        try: acknowledge_failure(Catalog(ROOT/'data/catalog.sqlite3'),confirmed=True)
+        except Exception as exc: QMessageBox.warning(self,'Recovery blocked',str(exc))
+        self.refresh_gp()
+    def gp_to_passes(self, target="passes"):
+        if self.process is not None:return
+        from catalog import Catalog,utc_now
+        from data_center import export_omm
+        import uuid
+        try:
+            ids=[int(self.gp_table.item(i.row(),0).text()) for i in self.gp_table.selectionModel().selectedRows()]; now=utc_now(); days=self.gp_days.value(); path=ROOT/'data/selections'/f'{uuid.uuid4().hex}.json'
+            count=export_omm(Catalog(ROOT/'data/catalog.sqlite3'),ids,path,now=now,days=days)
+            f=self.forms[target]; f['count'].setValue(count); f['days'].setValue(days); f['file'].setText(str(path)); f['start'].setText(now.isoformat());
+            if target=='emergency': f['mode'].setCurrentText('local_file')
+            self.navigate(target)
+            QMessageBox.information(self,'Catalog selection','Selected OMMs loaded. Set the location or region and run analysis. Advanced settings show the source and UTC start.')
+        except Exception as exc: QMessageBox.warning(self,'Selection unavailable',str(exc))
     def clear_prediction(self):
         self.pred_result.setText('Inputs changed. Run a new estimate.')
         for val,bar in self.pred_cards: val.setText('—'); bar.setValue(0)
@@ -209,7 +290,7 @@ class MainWindow(QMainWindow):
         select.blockSignals(True); select.clear(); select.addItems([n for n,_ in data]); select.setEnabled(bool(data))
         if name in [n for n,_ in data]: select.setCurrentText(name)
         select.blockSignals(False); self.show_chart(key,select.currentIndex())
-        self.chart_hints[key].setText('Verified scenario archive · wheel zoom / drag pan / double click reset.' if root and key in runs.ISOLATED else 'Local report · check provenance.' if data else 'No result for this configuration. Run the analysis. Older files remain in Reports.')
+        self.chart_hints[key].setText('Local catalog summary · search does not use the Internet.' if key=='catalog' and data else 'Verified scenario archive · wheel zoom / drag pan / double click reset.' if root and key in runs.ISOLATED else 'Local report · check provenance.' if data else 'No result for this configuration. Run the analysis. Older files remain in Reports.')
         self.refresh_data(key,root,values)
     def fill_table(self,key,headers,rows):
         table=self.data_tables[key]; table.setSortingEnabled(False); table.clear(); table.setColumnCount(len(headers)); table.setHorizontalHeaderLabels(headers); table.setRowCount(len(rows))
@@ -229,20 +310,18 @@ class MainWindow(QMainWindow):
             if key=='catalog':
                 from catalog import Catalog,utc_now
                 c=Catalog(ROOT/'data/catalog.sqlite3'); records=c.records(); q=v.get('search','').casefold(); indexes={}; headers=['Name','NORAD ID','Record','Format','Epoch (UTC)','Age status','Source']
+                matched_ids={r.catalog_id for r in c.search(q)}
                 for r in records:
                     idx=indexes.get(r.catalog_id,0); indexes[r.catalog_id]=idx+1
-                    if q in r.name.casefold() or q in str(r.catalog_id): rows.append([r.name,r.catalog_id,idx,r.format,r.epoch.isoformat(),r.status(utc_now()),r.source])
-                summary.setText(f'{len(indexes)} unique objects · {len(records)} element records · 0 = latest record')
+                    if r.catalog_id in matched_ids: rows.append([r.name,r.catalog_id,idx,r.format,r.epoch.isoformat(),r.status(utc_now()),r.source])
+                summary.setText(f'{len(matched_ids)} matching objects · {len(rows)} matching records · {len(indexes)} total local objects' if rows else 'No matching satellite found in local catalog. Import a file or use Online Data Center.')
             elif key=='validation':
-                headers=['Reference','Status','Matched','Max AOS (s)','Max LOS (s)']
-                from validation import digest
-                for provider in ('stk','orekit'):
-                    path=ROOT/'output/validation'/f'{provider}_report.json'
-                    if path.exists():
-                        m=json.loads(path.read_text()); prov=m.get('reference_provenance',{}); current=(ROOT/'output/validation/manifest.json'); pred=ROOT/'output/validation/astravis.csv'; valid=current.exists() and pred.exists() and prov.get('manifest_sha256')==digest(current) and m.get('astravis_csv_sha256')==digest(pred)
-                        rows.append([provider.upper(),m.get('status') if valid else 'STALE / review',m.get('matched'),m['aos']['max_abs_s'],m['los']['max_abs_s']])
-                    else: rows.append([provider.upper(),'Pending','—','—','—'])
-                summary.setText('External evidence only. Internal self-check is not external acceptance.')
+                headers=['Reference','Status','Matched','Max AOS (s)','Max LOS (s)','Duration RMSE (s)','Peak RMSE (deg)']
+                from scientific_acceptance import audit
+                evidence=audit(ROOT/'output/validation')
+                for provider,m in evidence['references'].items():
+                    rows.append([provider,m['status'],m.get('matched','—'),m.get('aos',{}).get('max_abs_s'),m.get('los',{}).get('max_abs_s'),m.get('duration_error_s',{}).get('rmse'),m.get('peak_error_deg',{}).get('rmse')])
+                summary.setText(evidence['status']+' · canonical sealed CSVs in output/validation · not certified.')
                 selection=self.validation_selector.currentIndex()
                 if selection:
                     prefix=('stk','orekit','self_check')[selection-1]
@@ -253,8 +332,10 @@ class MainWindow(QMainWindow):
                 if key=='orbit':
                     m=load('orbit_summary.json',root); headers=['Property','Value']; rows=[[k.replace('_',' '),val] for k,val in m['elements'].items()]; rows += [[f+' '+k.replace('_',' '),val] for f,state in m['states'].items() for k,val in state.items()]; summary.setText(m['name']+' · GP mean elements / frame-labelled states')
                 else:
-                    names={'passes':f"batch_{v['count']}_{v['days']}d_passes.csv",'coverage':'coverage_region.csv','dynamics':'dynamics_comparison.csv','sensitivity':f"sensitivity_{v['factor']}_{v['hours']}h.csv"}
+                    names={'emergency':'emergency_sites.csv','passes':f"batch_{v['count']}_{v['days']}d_passes.csv",'coverage':'coverage_region.csv','dynamics':'dynamics_comparison.csv','sensitivity':f"sensitivity_{v['factor']}_{v['hours']}h.csv"}
                     _,(headers,rows)=preview(names[key],root,limit=5000); summary.setText(f'{len(rows)} displayed records (max 5000) · full CSV in Reports')
+                    if key=='emergency':
+                        m=load('emergency_report.json',root); summary.setText(f"{m['data_kind']} · weighted sample coverage {m['weighted_mean_percent']:.2f}% · simultaneous all samples {m['all_samples_percent']:.2f}% · full windows/gaps in Reports")
                     if key=='coverage':
                         m=load('coverage_report.json',root); summary.setText(f"Weighted mean {m['weighted_mean_percent']:.2f}% · all samples simultaneous {m['all_samples_percent']:.2f}% · {m['samples']} cells")
                     if key=='dynamics':
@@ -312,6 +393,9 @@ class MainWindow(QMainWindow):
                 for k,field in self.pred_fields.items(): args+=['--'+k,str(field.currentText() if isinstance(field,QComboBox) else field.value())]
                 if action=='predict_physics': args+=['--physics']
                 self.expected=['ml/full/estimate.json']
+            elif action in ('gp_group','gp_id'):
+                if self.tracking.process is not None: raise ValueError('Tracking job running. Finish it before syncing.')
+                args=['data_center.py','sync-group',self.gp_group.currentData()] if action=='gp_group' else ['data_center.py','sync-id',str(self.gp_id.value())]; self.expected=[]
             elif action=='external_compare': args=['validation_demo.py','compare','--reference',self.reference_path]; self.expected=[]
             else:
                 if v.get('file'): v['file']=str(Path(v['file']).resolve())
@@ -331,6 +415,10 @@ class MainWindow(QMainWindow):
         if self.process:
             from PyQt6.QtGui import QTextCursor
             log=self.logs[self.active]; log.moveCursor(QTextCursor.MoveOperation.End); chunk=self.decoder.decode(bytes(self.process.readAllStandardOutput())); log.insertPlainText(chunk); log.ensureCursorVisible()
+            if self.active=='emergency':
+                combined=self.progress_tail+chunk; matches=re.findall(r'Analyzed (\d+)/(\d+)',combined); self.progress_tail=combined.rsplit('\n',1)[-1][-80:]
+                if matches:
+                    done,total=map(int,matches[-1]);self.progress.setRange(0,total);self.progress.setValue(done);self.status.setText(f'Analyzing {done}/{total} sites and cells')
             if self.active=='ml':
                 combined=self.progress_tail+chunk; matches=re.findall(r'Simulated (\d+)/(\d+)',combined); self.progress_tail=combined.rsplit('\n',1)[-1][-80:]
                 if matches:
@@ -357,10 +445,12 @@ class MainWindow(QMainWindow):
             self.pred_result.setText(msg+'\nExperimental approximation; not communication availability.\nFixed longitude: '+str(result['assumptions']['longitude_deg'])+'° | historical UTC: '+result['assumptions']['start_utc']); self.result_tabs[key].setCurrentIndex(2)
             for (val,bar),value in zip(self.pred_cards,(result['estimated_percent'],actual)):
                 val.setText('—' if value is None else f'{value:.2f}%'); bar.setValue(0 if value is None else round(value*10))
-        if key=='catalog' and ok: self.result_tabs[key].setCurrentIndex(2)
+        if key=='catalog':
+            self.refresh_gp()
+            if ok: self.result_tabs[key].setCurrentIndex(3 if self.last_action in ('gp_group','gp_id') else 2)
         if key=='ml' and self.last_action in ('ml','ml_reuse') and ok: self.clear_prediction()
         if self.last_action=='external_compare': self.result_tabs[key].setCurrentIndex(2)
-        if ok and self.chart_data.get(key) and self.last_action not in ('predict','predict_physics','external_compare'): self.result_tabs[key].setCurrentIndex(0)
+        if ok and self.chart_data.get(key) and self.last_action not in ('predict','predict_physics','external_compare','gp_group','gp_id'): self.result_tabs[key].setCurrentIndex(0)
         self.cleanup(status); self.refresh_home(); self.refresh_reports()
     def cleanup(self,status):
         proc=self.process; self.process=None

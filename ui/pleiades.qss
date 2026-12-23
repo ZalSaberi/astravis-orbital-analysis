@@ -71,3 +71,16 @@ QLabel#banner { background: #17163F; }
 
 /* 0.10.3: artwork has transparent canvas and a fixed layout footprint. */
 QSvgWidget#brandArtwork, QSvgWidget#footerArtwork { background: transparent; border: none; padding: 0px; }
+
+
+/* Overview identity and RFP presentation */
+QScrollArea#sidebarNavigation, QWidget#sidebarNavigationContent { background: @SIDE@; border: none; }
+QFrame#creatorCard { background: @FIELD@; border: 1px solid @BORDER@; border-radius: 9px; }
+QLabel#creatorHeading { font-size: 10px; font-weight: 700; color: @ACCENT@; }
+QLabel#creatorName { font-size: 14px; font-weight: 700; color: @TEXT@; }
+QLabel#creatorMeta, QLabel#rfpMeta { font-size: 11px; color: @MUTED@; }
+QPushButton#creatorLink { font-size: 11px; font-weight: 500; text-align: left; text-decoration: underline; color: @ACCENT@; background: transparent; border: 0; padding: 1px 0; }
+QPushButton#creatorLink:hover, QPushButton#creatorLink:focus { background: @HOVER@; color: @TEXT@; }
+QFrame#rfpDivider { background: @BORDER@; border: none; }
+QFrame#rfpTarget { background: @FIELD@; border: 1px solid @BORDER@; border-radius: 7px; }
+QLabel#rfpValue { font-size: 22px; font-weight: 700; color: @ACCENT@; }

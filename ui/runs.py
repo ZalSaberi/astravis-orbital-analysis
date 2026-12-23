@@ -2,7 +2,7 @@
 from pathlib import Path
 from datetime import datetime,timezone
 import json, hashlib, uuid, os
-ISOLATED={'passes','coverage','orbit','dynamics','sensitivity'}
+ISOLATED={'passes','coverage','orbit','dynamics','sensitivity','emergency'}
 def signature(key,values,root=None):
     v=dict(values)
     if v.get('file'):

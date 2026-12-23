@@ -23,8 +23,11 @@ def main():
         except Exception as exc: print('Fetch stopped:',exc); return 1
     if not args.import_file and args.fetch is None:
         cat.add([ISS],'Skyfield historical example')
-    for r in cat.search(args.search):
+    matches=cat.search(args.search)
+    for r in matches:
         print(f'{r.catalog_id} | {r.name} | {r.format} | epoch {r.epoch.isoformat()} | {r.status(utc_now())}')
+    print('Matching objects:',len(matches))
+    if not matches: print('No matching satellite found in local catalog. Import a file or use Online Data Center.')
     print('Distinct objects:',len(cat.records(latest=True)))
     print('Stored element records:',len(cat.records()))
     print('Database:',Path(args.db).resolve())

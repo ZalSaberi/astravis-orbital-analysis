@@ -1,12 +1,14 @@
-"""Offline synthetic historical coverage demonstration and CSV/SVG exports."""
+"""Offline synthetic or explicit local-element coverage with CSV/SVG exports."""
 import argparse
 import csv
 import json
-from datetime import timedelta
+from datetime import datetime, timedelta
 from pathlib import Path
 from time import perf_counter
 from batch import synthetic_elements
-from core import Station
+from core import Station, as_utc
+from catalog import read_elements, serialize
+import hashlib
 from demo import ISS, STATION
 from coverage_analysis import compare_sites, polygon_grid, analyze_region
 
@@ -30,7 +32,7 @@ def write_csv(path, rows):
         w=csv.DictWriter(f,fieldnames=list(rows[0])); w.writeheader(); w.writerows(rows)
 
 
-def write_heatmap(path, region):
+def write_heatmap(path, region, data_kind="synthetic"):
     """Static SVG, no map tiles or external dependencies; approximate sampled cells."""
     south=min(p.bounds[0] for p in region.points); west=min(p.bounds[1] for p in region.points)
     north=max(p.bounds[2] for p in region.points); east=max(p.bounds[3] for p in region.points)
@@ -39,7 +41,7 @@ def write_heatmap(path, region):
     parts=['<svg xmlns="http://www.w3.org/2000/svg" width="650" height="470" viewBox="0 0 650 470">',
            '<rect width="650" height="470" fill="#f8fafc"/>',
            '<g font-family="Arial,sans-serif" fill="#172b42">',
-           '<text x="25" y="30" font-size="20" font-weight="bold">ASTRAVIS | Synthetic regional coverage</text>',
+           f'<text x="25" y="30" font-size="20" font-weight="bold">ASTRAVIS | {data_kind} regional coverage</text>',
            '<text x="25" y="53" font-size="12">Sampled cells, not a continuous coverage or communication guarantee</text>']
     for p,s in zip(region.points,region.sites):
         a,b,c,d=p.bounds; value=s.coverage.coverage_percent
@@ -59,16 +61,24 @@ def main():
     p.add_argument('--cols',type=int,default=4)
     p.add_argument('--south',type=float,default=STATION.latitude_deg-1); p.add_argument('--north',type=float,default=STATION.latitude_deg+1)
     p.add_argument('--west',type=float,default=STATION.longitude_deg-1); p.add_argument('--east',type=float,default=STATION.longitude_deg+1)
+    p.add_argument('--file',type=Path); p.add_argument('--start',help='ISO UTC with timezone; required for local file')
+    p.add_argument('--days',type=int,choices=range(1,8),default=1); p.add_argument('--threshold',type=float,default=10.)
     a=p.parse_args()
     if not (-89<a.south<a.north<89 and -180<=a.west<a.east<=180 and a.east-a.west<=180): p.error('Invalid non-polar rectangle')
-    elements=synthetic_elements(a.count)
-    start=ISS.epoch; end=start+timedelta(days=1)
+    if not 1<=a.count<=100 or not 1<=a.rows<=10 or not 1<=a.cols<=10 or not 0<=a.threshold<90: p.error('Count 1–100, grid 1–10 per dimension, mask [0,90).')
+    if a.file and not a.start: p.error('Local elements require explicit timezone-aware start.')
+    if a.start and not a.file: p.error('Explicit start requires local elements; synthetic fixture uses historical epoch.')
+    elements=read_elements(a.file) if a.file else synthetic_elements(a.count)
+    if len(elements)!=a.count or len({serialize(e)[0] for e in elements})!=len(elements): p.error('File must contain exactly --count unique objects.')
+    start=as_utc(datetime.fromisoformat(a.start)) if a.file else ISS.epoch; end=start+timedelta(days=a.days)
+    if a.file and any(max(abs(start-e.epoch),abs(end-e.epoch))>timedelta(days=7) for e in elements): p.error('Local elements exceed seven-day age guard during interval.')
+    data_kind='local_file' if a.file else 'synthetic'
     t=perf_counter()
-    sites=compare_sites(elements,{'Reference A':Station((a.south+a.north)/2,(a.west+a.east)/2),'Reference B':Station(35,-80)},start,end)
+    sites=compare_sites(elements,{'Reference A':Station((a.south+a.north)/2,(a.west+a.east)/2),'Reference B':Station(a.south+(a.north-a.south)*.25,a.west+(a.east-a.west)*.25) if a.file else Station(35,-80)},start,end,a.threshold)
     lat,lon=STATION.latitude_deg,STATION.longitude_deg
     points=polygon_grid([(a.south,a.west),(a.south,a.east),(a.north,a.east),(a.north,a.west)],a.rows,a.cols)
-    region=analyze_region(elements,points,start,end)
-    print('ASTRAVIS v0.5 | Synthetic historical geometric coverage (UTC)')
+    region=analyze_region(elements,points,start,end,a.threshold)
+    print(f'ASTRAVIS v0.12 | {data_kind} geometric coverage (UTC)')
     for s in sites:
         c=s.coverage
         print(f'{s.name}: coverage {c.coverage_percent:.3f}% | max gap {c.max_gap_s:.3f} s | max visible {c.max_visible} | >=2 visible {c.at_least_percent(2):.3f}%')
@@ -83,8 +93,9 @@ def main():
     # Header-only CSV is valid if no gaps.
     with (out/'coverage_gaps.csv').open('w',newline='',encoding='utf-8') as f:
         w=csv.writer(f);w.writerow(['start_utc','end_utc','duration_s']);w.writerows((g.start.isoformat(),g.end.isoformat(),g.duration_s) for g in c.gaps)
-    write_heatmap(out/'coverage_heatmap.svg',region)
-    report=dict(data_kind='synthetic',satellites=a.count,start_utc=start.isoformat(),end_utc=end.isoformat(),threshold_deg=10,
+    write_heatmap(out/'coverage_heatmap.svg',region,data_kind)
+    report=dict(data_kind=data_kind,satellites=a.count,start_utc=start.isoformat(),end_utc=end.isoformat(),threshold_deg=a.threshold,
+                source=str(a.file) if a.file else 'synthetic_elements v0.4',satellite_ids=[serialize(e)[0] for e in elements],dataset_sha256=hashlib.sha256(json.dumps([serialize(e) for e in elements]).encode()).hexdigest(),
                 grid_rows=a.rows,grid_cols=a.cols,bounds=[a.south,a.west,a.north,a.east],samples=len(points),weighted_mean_percent=region.weighted_mean_percent,
                 all_samples_percent=region.all_samples_percent,seconds=elapsed,formal_acceptance=False,sites=list(map(metrics,sites)))
     (out/'coverage_report.json').write_text(json.dumps(report,indent=2),encoding='utf-8')

@@ -31,7 +31,7 @@ def prepare(folder, elements, station, start, end, kind):
 
 
 def compute(folder):
-    m = load_manifest(folder/'manifest.json'); result = {}
+    m = load_manifest(folder/'manifest.json'); result = {}; peaks=[]
     start, end = utc(m['start_utc']), utc(m['end_utc']); station = Station(**m['station'])
     for mask in sorted({c['mask_deg'] for c in m['cases']}):
         cases = [c for c in m['cases'] if c['mask_deg'] == mask]
@@ -40,9 +40,15 @@ def compute(folder):
         for c,sat in zip(cases,batch.satellites):
             if sat.catalog_id != c['satellite_id']: raise RuntimeError('Unexpected satellite ordering.')
             result[c['case_id']] = [Interval(p.window.start,p.window.end) for p in sat.passes]
+            from validation import iso
+            peaks.extend((c['case_id'],iso(p.window.start),iso(p.window.end),p.peak_elevation_deg) for p in sat.passes)
     dest=folder/'astravis.csv'; write_windows(dest,result)
     read_windows(dest,m)
     write_json(folder/'astravis.meta.json',dict(manifest_sha256=digest(folder/'manifest.json'),csv_sha256=digest(dest)))
+    from scientific_acceptance import PEAK_FIELDS, peak_path, seal_peaks
+    with peak_path(dest).open('w',newline='',encoding='utf-8') as f:
+        w=csv.writer(f); w.writerow(PEAK_FIELDS); w.writerows(peaks)
+    seal_peaks(folder/'manifest.json',dest)
     print(f'ASTRAVIS: {sum(map(len,result.values()))} windows | {dest}')
 
 

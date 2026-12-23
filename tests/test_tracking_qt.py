@@ -18,3 +18,11 @@ class TrackingQtTests(unittest.TestCase):
                 p.tabs.setCurrentIndex(i);self.app.processEvents();self.assertFalse(c.grab().isNull())
             self.assertEqual(p.globe.index,1);p.reset_view()
         finally:w.close()
+
+    def test_mode_change_clears_historical_track(self):
+        from ui.tracking_page import TrackingPage
+        p=TrackingPage()
+        try:
+            p.report={'mode':'historical'};p.map.report=p.report;p.globe.report=p.report;p.clock.setText('2014-01-23 UTC');p.mode.setCurrentIndex(2)
+            self.assertIsNone(p.report);self.assertIsNone(p.map.report);self.assertIsNone(p.globe.report);self.assertEqual(p.clock.text(),'UTC —');self.assertFalse(p.follow)
+        finally:p.close()

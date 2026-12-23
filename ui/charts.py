@@ -87,7 +87,56 @@ def views(key, values, root=ROOT, light=False):
         except (OSError,ValueError,TypeError,KeyError,IndexError,OverflowError): pass
     def read(name): return load(name,root)
     def bar(t,s,items,u=''): return bars(t,s,items,u,light)
-    if key=='ml':
+    if key=='catalog':
+        from .catalog_summary import summarize_catalog
+        def catalog_card():
+            info=summarize_catalog(root,v.get('search',''))
+            body=''
+            for i,(name,value) in enumerate([('MATCHING OBJECTS',info['matches']),('MATCHING RECORDS',info['matching_records']),('ALL LOCAL OBJECTS',info['objects'])]):
+                x=24+i*225;body+=f'<rect x="{x}" y="83" width="211" height="84" rx="9" fill="#514A88" opacity=".55"/>'+text(x+12,107,name,11)+text(x+12,147,value,28,'#F5F3FF')
+            if not info['matches']:
+                body+=text(24,213,'No matching satellite found in local catalog.',18,'#F5F3FF')+text(24,242,'Import an elements file or use Online Data Center when allowed.',13)+text(24,270,'Search is local; it does not request the network.',13)
+            else:
+                body+=text(24,205,'Matched record formats: '+', '.join(f'{k}: {n}' for k,n in sorted(info['formats'].items())),14)+text(24,233,'Latest element status: '+', '.join(f'{k}: {n}' for k,n in sorted(info['ages'].items())),14)+text(24,270,'Open Records for individual elements and epochs.',13)
+            body+=text(24,344,'Counts describe the local cache only. Not a complete satellite catalog.',12)
+            return frame('Local catalog search','Query: '+(info['query'][:60] or '(all objects)'),body,light)
+        add('Search summary',catalog_card)
+    elif key=='emergency':
+        from .map_charts import map_svg
+        def context():
+            m=read('emergency_report.json');return m, m['data_kind']+' · geometric research only'
+        def overview():
+            m,sub=context();body=''
+            values=[('WEIGHTED SAMPLED COVERAGE',f"{m['weighted_mean_percent']:.2f}%"),('ALL SAMPLES SIMULTANEOUS',f"{m['all_samples_percent']:.2f}%"),('SATELLITES / GRID CELLS',f"{m['satellite_count']} / {m['sample_count']}"),('ANALYSIS DURATION',f"{hours(m['end_utc'],datetime.fromisoformat(m['start_utc'])):.0f} h")]
+            for i,(name,val) in enumerate(values):
+                x=24+(i%2)*339;y=76+(i//2)*108
+                body+=f'<rect x="{x}" y="{y}" width="325" height="94" rx="10" fill="#514A88" opacity=".55"/>'+text(x+14,y+26,name,11)+text(x+14,y+65,val,29,'#F5F3FF')
+            body+=text(24,310,'UTC start: '+m['start_utc'][:19]+'Z',12)+text(24,337,'Sample sites are hypothetical; no communication guarantee.',13)+text(24,360,'Not independently validated.',12)
+            return frame('Civil emergency research',sub,body,light)
+        def schedule():
+            m,sub=context();origin=datetime.fromisoformat(m['start_utc']);duration=hours(m['end_utc'],origin); names=[r['name'] for r in m['sites']];body=''; x=lambda h: 115+565*h/duration
+            for i in range(5):
+                h=duration*i/4;body+=f'<path d="M{x(h)} 90 V295" stroke="#514A88"/>'+text(x(h),320,f'{h:.0f} h',11,anchor='middle')
+            for i,name in enumerate(names):
+                y=100+i*66;body+=text(24,y+22,name,12)+f'<rect x="115" y="{y}" width="565" height="30" rx="5" fill="#514A88"/>'
+                for r in read('emergency_windows.csv'):
+                    if r['site']!=name: continue
+                    a,b=hours(r['start_utc'],origin),hours(r['end_utc'],origin);body+=f'<rect x="{x(a)}" y="{y}" width="{max(0,x(b)-x(a))}" height="30" fill="#62E1D2"/>'+hit((x(a)+x(b))/2,y+15,name+' | '+r['start_utc']+' to '+r['end_utc'])
+            body+=text(24,350,'Teal = at least one satellite above mask; grey = geometric gap.',12)
+            return frame('Access schedule (UTC)',sub,body,light)
+        add('Research overview',overview)
+        add('Access schedule',schedule)
+        add('Site coverage',lambda:bar('Sample-site coverage',context()[1],[(r['name'],r['coverage_percent']) for r in read('emergency_sites.csv')],'%'))
+        add('Longest geometric gap',lambda:bar('Longest gap',context()[1],[(r['name'],num(r['max_gap_s'])/60) for r in read('emergency_sites.csv')],'min'))
+        add('Regional coverage map',lambda:map_svg('Sampled regional coverage',context()[1],[],light,read('emergency_region.csv')))
+        add('Regional heatmap',lambda:read('emergency_heatmap.svg'))
+        def counts():
+            m,sub=context();origin=datetime.fromisoformat(m['start_utc']);rows=read('emergency_counts.csv');series=[]
+            for site in m['sites']:
+                n=site['name'];series.append((n,[(hours(r[k],origin),r['visible_count']) for r in rows if r['site']==n for k in ('start_utc','end_utc')]))
+            return xy('Simultaneous visible objects',sub,series,'Hours from start','Count',light)
+        add('Visibility counts',counts)
+    elif key=='ml':
         base='ml/'+v['mode']+'/'
         dataset=root/'output'/base/'dataset.csv'
         if dataset.exists():
@@ -144,11 +193,11 @@ def views(key, values, root=ROOT, light=False):
         def region_map(relative):
             rows=read('coverage_region.csv')
             if not rows or 'south' not in rows[0]: raise ValueError('Run updated regional analysis first.')
-            return map_svg('Geographic coverage','Sampled historical geometry · not communication availability',[],light,rows,relative)
+            return map_svg('Geographic coverage','Sampled geometry · see report for epoch and source · not communication availability',[],light,rows,relative)
         add('Geographic coverage',lambda:region_map(False))
         add('Relative regional contrast',lambda:region_map(True))
         add('Regional heatmap',heatmap)
-        add('Site coverage',lambda:bar('Site coverage','Sampled historical geometry',[(r['name'],r['coverage_percent']) for r in read('coverage_sites.csv')],'%'))
+        add('Site coverage',lambda:bar('Site coverage','Sampled geometry · see report for epoch and source',[(r['name'],r['coverage_percent']) for r in read('coverage_sites.csv')],'%'))
         def countline():
             rows=read('coverage_timeline.csv'); origin=datetime.fromisoformat(rows[0]['start_utc']); pts=[(hours(r[t],origin),r['visible_count']) for r in rows for t in ('start_utc','end_utc')]; return xy('Visible satellites','Reference A · exact intervals',[('Visible count',pts)],'Hours from start','Count',light)
         add('Visibility timeline',countline)
@@ -192,6 +241,14 @@ def views(key, values, root=ROOT, light=False):
             body+=text(center,364,'0 pp · baseline',11,anchor='middle');return frame('Sensitivity tornado','Paired low/high deviations · sorted by range',body,light)
         add('Tornado summary',tornado)
     elif key=='validation':
+        def acceptance_card():
+            from scientific_acceptance import audit
+            r=audit(root/'output/validation'); body=''
+            for i,(name,status) in enumerate([(n,v['status']) for n,v in r['references'].items()]+[('Benchmark',r['benchmark']['status'])]):
+                y=81+i*66; body+=f'<rect x="24" y="{y}" width="672" height="55" rx="8" fill="#514A88" opacity=".55"/>'+text(38,y+20,name,12)+text(38,y+42,status,16,'#F5F3FF')
+            body+=text(24,311,r['status'],15,'#FFC28C')+text(24,338,'Formal acceptance: not certified · submitted evidence only',12)
+            return frame('Scientific acceptance','Independent reference evidence · archival research',body,light)
+        add('Acceptance dashboard',acceptance_card)
         add('Self-check errors',lambda:bar('Internal self-check','Artificial windows · NOT external validation',[(k.upper(),read('validation/self_check_report.json')[k]['max_abs_s']) for k in ('aos','los')],'s'))
         from validation import digest
         def external(p):

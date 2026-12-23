@@ -37,6 +37,8 @@ def main():
         p.error('Local file must contain exactly --count element records.')
     start = as_utc(datetime.fromisoformat(a.start)) if a.start else ISS.epoch
     end = start + timedelta(days=a.days)
+    if a.file and any(max(abs(start-e.epoch),abs(end-e.epoch))>timedelta(days=7) for e in els):
+        p.error('Local elements exceed seven-day age guard during interval.')
     station = Station(a.lat,a.lon,a.height_m)
     print('ASTRAVIS v0.4 | Batch access benchmark (UTC)')
     print('Data:', 'LOCAL FILE' if a.file else 'SYNTHETIC HISTORICAL FIXTURE (not real satellites)')

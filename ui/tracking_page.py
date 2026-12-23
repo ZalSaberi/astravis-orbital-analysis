@@ -27,17 +27,25 @@ class OrbitCanvas(QWidget):
     def __init__(self,globe=False):
         super().__init__();self.globe=globe;self.report=None;self.index=0;self.lon=53.;self.lat=30.;self.zoom=1.;self.drag=None;self.pan=QPointF();self.cached=None;self.cache_key=None;self.selected=None;self.show_tracks=True;self.show_footprint=False
         self.setMinimumSize(120,120);self.setSizePolicy(QSizePolicy.Policy.Ignored,QSizePolicy.Policy.Expanding)
-        self.map=QPixmap(str(ROOT/'assets/maps/tracking_earth.png'));self.setMouseTracking(True)
-        # No Pillow dependency: use Qt image bytes for the same texture.
-        im=self.map.toImage().convertToFormat(QImage.Format.Format_RGBA8888);ptr=im.bits();ptr.setsize(im.sizeInBytes());self.texture=np.frombuffer(ptr,np.uint8).reshape(im.height(),im.bytesPerLine())[:,:im.width()*4].reshape(im.height(),im.width(),4).copy()
+        self.setMouseTracking(True);self.set_layer(ROOT/'assets/maps/blue_marble.jpg','NASA Blue Marble · historical composite')
         self.setToolTip('Drag to rotate globe or pan map. Mouse wheel zooms; double click resets.')
+    def set_layer(self,path,source):
+        pix=QPixmap(str(path))
+        if pix.isNull():raise ValueError('Earth texture unavailable: '+str(path))
+        # Composite transparent/no-data pixels on dark neutral background, not invented geography.
+        im=pix.toImage().convertToFormat(QImage.Format.Format_RGBA8888);ptr=im.bits();ptr.setsize(im.sizeInBytes());tex=np.frombuffer(ptr,np.uint8).reshape(im.height(),im.bytesPerLine())[:,:im.width()*4].reshape(im.height(),im.width(),4).copy()
+        alpha=tex[:,:,3];missing=alpha<255
+        if np.any(missing):
+            a=alpha[missing,None].astype(np.float32)/255;tex[missing,:3]=(tex[missing,:3]*a+np.array([17,20,47])*(1-a)).astype(np.uint8);tex[:,:,3]=255
+            q=QImage(tex.tobytes(),im.width(),im.height(),im.width()*4,QImage.Format.Format_RGBA8888).copy();pix=QPixmap.fromImage(q)
+        self.map=pix;self.texture=tex;self.layer_source=source;self.cache_key=None;self.cached=None;self.update()
     def set_report(self,report):self.report=report;self.index=0;self.update()
     def set_index(self,index):self.index=index;self.update()
     def reset(self):self.lon=53.;self.lat=30.;self.zoom=1.;self.pan=QPointF();self.update()
     def mouseDoubleClickEvent(self,e):self.reset()
     def mousePressEvent(self,e):
         if e.button()==Qt.MouseButton.LeftButton:self.drag=e.position()
-    def mouseReleaseEvent(self,e):self.drag=None
+    def mouseReleaseEvent(self,e):self.drag=None;self.update()
     def mouseMoveEvent(self,e):
         if self.drag is None:return
         d=e.position()-self.drag;self.drag=e.position()
@@ -57,12 +65,12 @@ class OrbitCanvas(QWidget):
         if self.globe:
             for i in range(90):
                 p.setPen(QColor(192,184,239,60+i%5*20));p.drawPoint(QPointF((i*71.37+11)%max(1,w),(i*37.41+4)%max(1,h)))
-            radius=min(w,h)*.36*self.zoom;cx,cy=w/2,h/2;size=max(100,min(550,int(radius*2)))
+            radius=min(w,h)*.415*self.zoom;cx,cy=w/2,h/2;size=max(100,min(1100 if self.drag is None else 440,int(radius*2*self.devicePixelRatioF())))
             key=(size,round(self.lon,1),round(self.lat,1))
             if key!=self.cache_key:
                 pixels=globe_pixels(self.texture,size,self.lon,self.lat);self.cached=QImage(pixels.tobytes(),size,size,size*4,QImage.Format.Format_RGBA8888).copy();self.cache_key=key
             glow=QRadialGradient(QPointF(cx,cy),radius*1.14);glow.setColorAt(.84,QColor(100,111,225,0));glow.setColorAt(.91,QColor(130,143,247,70));glow.setColorAt(1,QColor(130,143,247,0));p.setPen(Qt.PenStyle.NoPen);p.setBrush(glow);p.drawEllipse(QPointF(cx,cy),radius*1.14,radius*1.14)
-            p.drawImage(QRectF(cx-radius,cy-radius,radius*2,radius*2),self.cached,QRectF(self.cached.rect()));p.setBrush(Qt.BrushStyle.NoBrush);p.setPen(QPen(QColor('#91A5EC'),1));p.drawEllipse(QPointF(cx,cy),radius,radius)
+            p.drawImage(QRectF(cx-radius,cy-radius,radius*2,radius*2),self.cached,QRectF(self.cached.rect()));p.setBrush(Qt.BrushStyle.NoBrush);p.setPen(QPen(QColor(160,194,249,115),1.1));p.drawEllipse(QPointF(cx,cy),radius,radius)
             def project(row):
                 v=camera(tuple(x/R for x in row[4:7]),self.lon,self.lat);return QPointF(cx+v[0]*radius,cy-v[1]*radius),visible(v)
             for i,obj in enumerate((self.report or {}).get('objects',[])):
@@ -87,7 +95,7 @@ class OrbitCanvas(QWidget):
                 st=self.report['station'];v=camera(xyz(st['lon'],st['lat']),self.lon,self.lat)
                 if v[2]>=0:
                     q=QPointF(cx+v[0]*radius,cy-v[1]*radius);p.setPen(QPen(QColor('#62E1D2'),2));p.setBrush(Qt.BrushStyle.NoBrush);p.drawEllipse(q,5,5)
-            caption='3D EARTH-FIXED VIEW  /  ITRS  ·  illustrative lighting'
+            caption='3D / ITRS · '+self.layer_source+' · illustrative lighting'
         else:
             scale=min((w-24)/max(1,self.map.width()),(h-34)/max(1,self.map.height()))*self.zoom;mw,mh=self.map.width()*scale,self.map.height()*scale;left=(w-mw)/2+self.pan.x();top=(h-mh)/2+self.pan.y();r=QRectF(left,top,mw,mh);p.drawPixmap(r,self.map,QRectF(self.map.rect()));p.save();p.setClipRect(r)
             xy=lambda a,b:QPointF(left+(a+180)*mw/360,top+(90-b)*mh/180)
@@ -101,7 +109,7 @@ class OrbitCanvas(QWidget):
                     for seg in split_dateline(footprint(row[0],row[1],row[2],self.report.get('station',{}).get('mask',0))):self.line(p,[xy(*point) for point in seg],'#62E1D2',1.2)
             if self.report and 'station' in self.report:
                 st=self.report['station'];q=xy(st['lon'],st['lat']);p.setPen(QPen(QColor('#62E1D2'),2));p.setBrush(Qt.BrushStyle.NoBrush);p.drawEllipse(q,5,5);p.drawText(q+QPointF(8,12),'Station')
-            p.restore();caption='2D GROUND TRACK  /  WGS84  ·  Natural Earth 1:110m'
+            p.restore();caption='2D / WGS84 · '+self.layer_source
         p.setFont(QFont('Inter',9));p.setPen(QColor('#D8D0FF'));p.drawText(QRectF(10,5,w-20,20),Qt.AlignmentFlag.AlignLeft,caption)
         if self.show_footprint and self.report:p.drawText(QRectF(10,h-25,w-20,20),Qt.AlignmentFlag.AlignLeft,'Aqua ring: approximate spherical geometric footprint (selected / first object)')
         if not self.report:p.drawText(QRectF(12,h-30,w-24,20),Qt.AlignmentFlag.AlignCenter,'Choose a source and build tracks to display computed positions.')
@@ -137,17 +145,20 @@ class TrackingPage(QWidget):
         self.objects=QListWidget();self.objects.setSelectionMode(QAbstractItemView.SelectionMode.MultiSelection);self.objects.setFixedHeight(78);sl.addWidget(self.objects)
         sl.addWidget(btn('Reload local catalog',self.reload));self.start=QLineEdit('2014-01-23T00:00:00+00:00');self.start.setPlaceholderText('ISO UTC start');sl.addWidget(self.start)
         self.hours=QComboBox();self.hours.addItems(['1','2','4','6']);self.hours.setCurrentText('2');row=QHBoxLayout();row.addWidget(text('Window (h)','muted'));row.addWidget(self.hours);sl.addLayout(row)
-        self.build=btn('Build tracks',self.build_tracks,True);sl.addWidget(self.build);self.sync=btn('Sync public catalog ID',self.sync_data);sl.addWidget(self.sync)
+        self.build=btn('Build tracks',self.build_tracks,True);sl.addWidget(self.build);self.sync=btn('Sync & track online',self.sync_data);sl.addWidget(self.sync)
         sl.addWidget(btn('Ground station…',self.configure_station));self.cancel=btn('Cancel tracking job',self.cancel_job);self.cancel.setEnabled(False);sl.addWidget(self.cancel)
         self.note=text('Historical example; no network request.','muted');self.note.setMaximumHeight(58);sl.addWidget(self.note);sl.addStretch();sl.addWidget(BrandArtwork('tracking'),0,Qt.AlignmentFlag.AlignHCenter)
         right,rl=panel();content.addWidget(right,1);row=QHBoxLayout();row.addWidget(text('02 / VISUALIZATION STUDIO','eyebrow'));row.addStretch();self.focus=QComboBox();self.focus.setMaximumWidth(185);self.focus.addItem('All objects',None);row.addWidget(self.focus);row.addWidget(btn('Reset view',self.reset_view));rl.addLayout(row)
         self.tabs=QTabWidget();self.map=OrbitCanvas();self.globe=OrbitCanvas(True);self.tabs.addTab(self.map,'2D map');self.tabs.addTab(self.globe,'3D globe');self.sky=SkyCanvas();self.tabs.addTab(self.sky,'Skyplot')
         self.table=QTableWidget();self.table.setColumnCount(9);self.table.setHorizontalHeaderLabels(['Object','Latitude °','Longitude °','Height km','Speed km/s','Azimuth °','Elevation °','Range km','Epoch UTC']);self.table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Interactive);self.table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers);self.tabs.addTab(self.table,'Data');rl.addWidget(self.tabs,1)
+        layerbar=QHBoxLayout();self.layer=QComboBox();self.layer.addItems(['NASA Blue Marble HD','Political map','Daily satellite imagery']);self.layer.setSizePolicy(QSizePolicy.Policy.Expanding,QSizePolicy.Policy.Fixed);layerbar.addWidget(self.layer,1);self.imagery=btn('Fetch NASA image…',self.fetch_daily);layerbar.addWidget(self.imagery);rl.addLayout(layerbar);self.daily_path=None;self.daily_date=None;self.layer.currentIndexChanged.connect(self.change_layer)
         self.clock=text('UTC —','numeric');rl.addWidget(self.clock);self.slider=QSlider(Qt.Orientation.Horizontal);self.slider.setRange(0,0);rl.addWidget(self.slider);self.slider.valueChanged.connect(self.render_index)
         bar=QHBoxLayout();self.play=btn('Play',self.toggle_play);bar.addWidget(self.play);bar.addWidget(btn('Start',lambda:self.slider.setValue(0)));self.speed=QComboBox();self.speed.addItems(['1×','10×','60×','120×']);self.speed.setCurrentText('60×');bar.addWidget(self.speed);self.live=btn('Follow UTC',self.toggle_live);bar.addWidget(self.live);bar.addStretch();rl.addLayout(bar);bar=QHBoxLayout();bar.addStretch();self.trails=btn('Hide tracks',self.toggle_tracks);bar.addWidget(self.trails);self.foot=btn('Footprint',self.toggle_footprint);bar.addWidget(self.foot);rl.addLayout(bar)
         self.timer=QTimer(self);self.timer.setInterval(250);self.timer.timeout.connect(self.tick);self.timer.start();self.accum=0.;self.mode.currentIndexChanged.connect(self.mode_changed);self.focus.currentIndexChanged.connect(self.focus_changed);self.reload();self.mode_changed()
+    def clear_tracks(self):
+        self.playing=self.follow=False;self.play.setText('Play');self.live.setText('Follow UTC');self.report=None;self.map.set_report(None);self.globe.set_report(None);self.sky.report=None;self.sky.update();self.table.setRowCount(0);self.clock.setText('UTC —');self.slider.setRange(0,0);self.focus.clear();self.focus.addItem('All objects',None)
     def mode_changed(self,*_):
-        m=self.mode.currentIndex();self.objects.setEnabled(m!=0);self.start.setEnabled(m==1);self.note.setText(['Historical ISS · January 2014','Select up to 8 objects and an explicit UTC time.','Cached GP elements only · age guard 7 days.'][m])
+        self.clear_tracks();m=self.mode.currentIndex();self.objects.setEnabled(m!=0);self.start.setEnabled(m==1);self.start.setVisible(m==1);self.note.setText(['Historical ISS · January 2014','Select up to 8 objects and an explicit UTC time.','Cached GP elements only · age guard 7 days.'][m])
     def reload(self):
         ids={i.data(Qt.ItemDataRole.UserRole) for i in self.objects.selectedItems()};self.objects.clear()
         try:
@@ -156,14 +167,14 @@ class TrackingPage(QWidget):
         except Exception as e:self.note.setText(str(e))
     def launch(self,args,kind):
         if self.process is not None:return
-        self.kind=kind;self.process=QProcess(self);self.process.setWorkingDirectory(str(ROOT));self.process.setProgram(sys.executable);self.process.setArguments(args);self.process.setProcessChannelMode(QProcess.ProcessChannelMode.MergedChannels);self.buffer='';self.process.readyReadStandardOutput.connect(self.read_output);self.process.finished.connect(self.finished);self.process.errorOccurred.connect(self.process_error);self.build.setEnabled(False);self.sync.setEnabled(False);self.cancel.setEnabled(True);self.process.start()
+        self.kind=kind;self.process=QProcess(self);self.process.setWorkingDirectory(str(ROOT));self.process.setProgram(sys.executable);self.process.setArguments(['-X','utf8','-u',*args]);self.process.setProcessChannelMode(QProcess.ProcessChannelMode.MergedChannels);self.buffer='';self.process.readyReadStandardOutput.connect(self.read_output);self.process.finished.connect(self.finished);self.process.errorOccurred.connect(self.process_error);self.mode.setEnabled(False);self.objects.setEnabled(False);self.build.setEnabled(False);self.sync.setEnabled(False);self.imagery.setEnabled(False);self.cancel.setEnabled(True);self.process.start()
     def read_output(self):
         if self.process:self.buffer+=bytes(self.process.readAllStandardOutput()).decode('utf8',errors='replace')
     def process_error(self,error):
         if self.process and error==QProcess.ProcessError.FailedToStart:self.finish_cleanup();self.note.setText('Could not launch project interpreter.')
     def finish_cleanup(self):
         if self.process:self.process.deleteLater();self.process=None
-        self.build.setEnabled(True);self.sync.setEnabled(True);self.cancel.setEnabled(False)
+        self.mode.setEnabled(True);self.objects.setEnabled(self.mode.currentIndex()!=0);self.build.setEnabled(True);self.sync.setEnabled(True);self.imagery.setEnabled(True);self.cancel.setEnabled(False)
     def cancel_job(self):
         if self.process:self.process.kill()
     def configure_station(self):
@@ -177,9 +188,28 @@ class TrackingPage(QWidget):
     def sync_data(self):
         from PyQt6.QtWidgets import QInputDialog
         cid,ok=QInputDialog.getInt(self,'CelesTrak sync','Public NORAD catalog ID',25544,1,999999999)
-        if ok:self.note.setText('Fetching public GP data once; no automatic retry.');self.launch(['catalog_demo.py','--catalog-only','--fetch',str(cid)],'sync')
+        if ok:
+            self.clear_tracks();self.sync_id=cid;self.note.setText('Fetching public GP data once; no automatic retry.');self.launch(['catalog_demo.py','--catalog-only','--fetch',str(cid)],'sync')
+    def fetch_daily(self):
+        if self.process is not None:return
+        from earth_imagery import imagery_url
+        day,ok=QInputDialog.getText(self,'NASA Earth imagery','UTC date (YYYY-MM-DD); daily composite, not live video',(QLineEdit.EchoMode.Normal),(datetime.now(timezone.utc).date()-timedelta(days=1)).isoformat())
+        if not ok:return
+        try:imagery_url(day)
+        except Exception as e:self.note.setText(str(e));return
+        self.pending_date=day;self.note.setText('Requesting daily NASA/NOAA VIIRS imagery…');self.launch(['earth_imagery.py',day],'imagery')
+    def change_layer(self,index):
+        if index==2 and self.daily_path is None:
+            self.layer.blockSignals(True);self.layer.setCurrentIndex(0);self.layer.blockSignals(False);self.note.setText('Fetch a dated NASA image first.');return
+        if index==0:path,source=ROOT/'assets/maps/blue_marble.jpg','NASA Blue Marble · historical composite'
+        elif index==1:path,source=ROOT/'assets/maps/tracking_earth.png','Natural Earth · 1:110m'
+        else:path,source=self.daily_path,'NASA GIBS / VIIRS · requested '+self.daily_date+' · gaps possible'
+        try:
+            for c in (self.map,self.globe):c.set_layer(path,source)
+        except Exception as e:self.note.setText(str(e))
     def build_tracks(self):
-        m=('historical','catalog','now')[self.mode.currentIndex()];ids=[i.data(Qt.ItemDataRole.UserRole) for i in self.objects.selectedItems()]
+        if self.process is not None:return
+        self.clear_tracks();m=('historical','catalog','now')[self.mode.currentIndex()];ids=[i.data(Qt.ItemDataRole.UserRole) for i in self.objects.selectedItems()]
         if m!='historical' and not 1<=len(ids)<=MAX_OBJECTS:self.note.setText('Select 1–8 catalog objects.');return
         self.folder=ROOT/'output/tracking'/uuid.uuid4().hex;args=['tracking_demo.py','--mode',m,'--hours',self.hours.currentText(),'--output',str(self.folder)]
         if m!='historical':args+=['--ids',*map(str,ids)]
@@ -189,7 +219,13 @@ class TrackingPage(QWidget):
     def finished(self,code,status):
         self.read_output();kind=self.kind;msg=self.buffer.strip();self.finish_cleanup()
         if code!=0 or status!=QProcess.ExitStatus.NormalExit:self.note.setText((msg.splitlines()[-1] if msg else 'Job cancelled or failed.')[:230]);self.note.setToolTip(msg);return
-        if kind=='sync':self.reload();self.note.setText('Catalog updated. Select Current UTC and build tracks.');return
+        if kind=='imagery':
+            self.daily_date=self.pending_date;self.daily_path=ROOT/'data/earth_imagery'/f'viirs-{self.daily_date}.png';self.layer.blockSignals(True);self.layer.setCurrentIndex(2);self.layer.blockSignals(False);self.change_layer(2);self.note.setText('Daily imagery loaded; data gaps/clouds possible.');return
+        if kind=='sync':
+            self.reload();self.mode.setCurrentIndex(2)
+            for n in range(self.objects.count()):
+                item=self.objects.item(n);item.setSelected(item.data(Qt.ItemDataRole.UserRole)==self.sync_id)
+            self.build_tracks();return
         try:
             self.report=json.loads((self.folder/'track.json').read_text(encoding='utf8'));self.map.set_report(self.report);self.globe.set_report(self.report);self.sky.report=self.report;self.sky.index=0;self.focus.clear();self.focus.addItem('All objects',None)
             for o in self.report['objects']:self.focus.addItem(o['name'],o['id'])
@@ -213,7 +249,7 @@ class TrackingPage(QWidget):
         if not self.report or not self.isVisible():return
         if self.follow:
             try:i=sample_index(parse_time(self.report['start']),datetime.now(timezone.utc),self.slider.maximum()+1,self.report['step_s']);self.slider.setValue(i)
-            except ValueError:self.follow=False;self.live.setText('Follow UTC');self.note.setText('Current UTC outside cached window. Build tracks again.')
+            except ValueError:self.clear_tracks();self.note.setText('Current UTC outside cached window. Build tracks again.')
         elif self.playing:
             self.accum+=int(self.speed.currentText().rstrip('×'))*.25/self.report['step_s'];n=int(self.accum);self.accum-=n
             if n:self.slider.setValue(min(self.slider.maximum(),self.slider.value()+n))

@@ -24,37 +24,85 @@ class BrandArtwork(QSvgWidget):
         self.load(QByteArray(svg.encode('utf8'))); self.update()
 
 class Banner(QWidget):
-    """Responsive panorama, with safe-band cropping and a softly blended backdrop."""
+    """Full-bleed artwork and separate, resolution-independent title overlay."""
     def __init__(self):
-        super().__init__(); self.image=QPixmap(str(ROOT/'assets/hero.webp'))
-        self.setMinimumHeight(100); self.setMaximumHeight(430)
-        self.setSizePolicy(QSizePolicy.Policy.Ignored,QSizePolicy.Policy.Expanding); self.setObjectName('banner')
-        self.setAccessibleName('ASTRAVIS banner: artistic view of Iran from orbit')
-    def paintEvent(self,event):
-        p=QPainter(self); p.setRenderHint(QPainter.RenderHint.Antialiasing); p.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
-        bounds=QRectF(self.rect()); clip=QPainterPath(); clip.addRoundedRect(bounds,14,14); p.setClipPath(clip)
-        p.fillRect(bounds,QColor('#17163F'))
-        if self.image.isNull():
-            p.setPen(QColor('#F5F3FF')); p.drawText(self.rect(),Qt.AlignmentFlag.AlignCenter,'ASTRAVIS | Orbital Analysis Studio'); return
-        if min(self.width(),self.height())<=0: return
-        src,dst=hero_rects(self.width(),self.height(),self.image.width(),self.image.height())
-        # Palette-matched backdrop, without a second copy of the wordmark.
-        backdrop=QLinearGradient(0,0,self.width(),self.height()); backdrop.setColorAt(0,QColor('#171332')); backdrop.setColorAt(.5,QColor('#252266')); backdrop.setColorAt(1,QColor('#1B234D')); p.fillRect(bounds,backdrop)
-        source=QRectF(src.x,src.y,src.w,src.h); target=QRectF(dst.x,dst.y,dst.w,dst.h)
-        if dst.x>1 or dst.y>1:
-            # Feather only the outer edges of the contained image into its backdrop.
-            # Render at device pixel ratio for high-DPI screens.
-            dpr=self.devicePixelRatioF(); layer=QImage(max(1,round(dst.w*dpr)),max(1,round(dst.h*dpr)),QImage.Format.Format_ARGB32_Premultiplied)
-            layer.setDevicePixelRatio(dpr); layer.fill(Qt.GlobalColor.transparent)
-            lp=QPainter(layer); lp.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
-            area=QRectF(0,0,layer.width()/dpr,layer.height()/dpr); lp.drawPixmap(area,self.image,source)
-            lp.setCompositionMode(QPainter.CompositionMode.CompositionMode_DestinationIn)
-            if dst.x>1:
-                g=QLinearGradient(0,0,area.width(),0); f=min(.035,20/max(1,area.width())); g.setColorAt(0,QColor(0,0,0,0)); g.setColorAt(f,QColor(0,0,0,255)); g.setColorAt(1-f,QColor(0,0,0,255)); g.setColorAt(1,QColor(0,0,0,0)); lp.fillRect(area,g)
-            if dst.y>1:
-                g=QLinearGradient(0,0,0,area.height()); f=min(.035,12/max(1,area.height())); g.setColorAt(0,QColor(0,0,0,0)); g.setColorAt(f,QColor(0,0,0,255)); g.setColorAt(1-f,QColor(0,0,0,255)); g.setColorAt(1,QColor(0,0,0,0)); lp.fillRect(area,g)
-            lp.end(); p.drawImage(target,layer,QRectF(0,0,layer.width(),layer.height()))
-        else: p.drawPixmap(target,self.image,source)
+        super().__init__()
+        self.image = QPixmap(str(ROOT / 'assets' / 'hero_iran.webp'))
+        self.setMinimumHeight(100)
+        self.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Expanding)
+        self.setObjectName('banner')
+        self.setAccessibleName('ASTRAVIS Orbital Analysis Studio — illustrative orbital artwork')
+        self.setToolTip('Illustrative artwork, not live satellite imagery.')
+
+    def paintEvent(self, event):
+        from PyQt6.QtGui import QFont, QFontMetricsF
+        from .fonts import active
+        from .banner_geometry import cover_rect
+        w, h = self.width(), self.height()
+        if min(w, h) <= 0:
+            return
+        p = QPainter(self)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        p.setRenderHint(QPainter.RenderHint.TextAntialiasing)
+        p.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
+        bounds = QRectF(0, 0, w, h)
+        clip = QPainterPath()
+        clip.addRoundedRect(bounds, 14, 14)
+        p.setClipPath(clip)
+        p.fillRect(bounds, QColor('#11152E'))
+        if not self.image.isNull():
+            s = cover_rect(w, h, self.image.width(), self.image.height())
+            p.drawPixmap(bounds, self.image, QRectF(s.x, s.y, s.w, s.h))
+        # A local contrast overlay protects text without dimming Iran on the right.
+        shade = QLinearGradient(0, 0, w, 0)
+        shade.setColorAt(0, QColor(9, 12, 31, 220))
+        shade.setColorAt(.28, QColor(9, 12, 31, 185))
+        shade.setColorAt(.54, QColor(9, 12, 31, 48))
+        shade.setColorAt(.72, QColor(9, 12, 31, 0))
+        shade.setColorAt(1, QColor(9, 12, 31, 0))
+        p.fillRect(bounds, shade)
+        margin = max(12., min(56., w * .045, h * .12))
+        available = max(1., min(w - 2 * margin, w * (.52 if w < 850 else .46)))
+        # All text is rendered at the current widget size, never baked into the image.
+        lines = [
+            ('ASTRAVIS', active['heading'], 64, .25, True, '#F5F3FF'),
+            ('Orbital Analysis Studio', active['body'], 30, .115, False, '#DCE3F6'),
+            ('LEO Satellite Access & Coverage Analysis', active['body'], 17, .067, False, '#DCE3F6'),
+            ('for Emergency Communication Planning', active['body'], 17, .067, False, '#DCE3F6'),
+        ]
+        # Fit both width and height at every resize, including small windows.
+        prepared = []
+        for text, family, cap, fraction, bold, color in lines:
+            font = QFont(family)
+            font.setWeight(QFont.Weight.Bold if bold else QFont.Weight.Normal)
+            size = max(1, min(cap, round(h * fraction), round(w * (.077 if bold else .038))))
+            font.setPixelSize(size)
+            while size > 1 and QFontMetricsF(font).horizontalAdvance(text) > available:
+                size -= 1
+                font.setPixelSize(size)
+            prepared.append((text, font, QColor(color)))
+        gap = max(2., min(9., h * .025))
+        accent_gap = max(3., min(14., h * .04))
+        accent_h = max(1., min(3., h * .012))
+        def total_height():
+            return sum(QFontMetricsF(f).height() for _, f, _ in prepared) + 2 * gap + 2 * accent_gap + accent_h
+        while total_height() > h - 2 * margin and any(f.pixelSize() > 1 for _, f, _ in prepared):
+            for _, f, _ in prepared:
+                f.setPixelSize(max(1, f.pixelSize() - 1))
+        y = max(0., (h - total_height()) / 2)
+        for index, (text, font, color) in enumerate(prepared):
+            if index == 2:
+                y += accent_gap
+                p.fillRect(QRectF(margin, y, min(96., available * .28), accent_h), QColor('#8DABF5'))
+                y += accent_h + accent_gap
+            p.setFont(font)
+            p.setPen(color)
+            fm = QFontMetricsF(font)
+            p.drawText(QPointF(margin, y + fm.ascent()), text)
+            y += fm.height()
+            if index in (0, 2):
+                y += gap
+        p.end()
 
 class ZoomChart(QSvgWidget):
     def __init__(self):
