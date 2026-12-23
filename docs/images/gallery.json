@@ -1,0 +1,20 @@
+{
+  "mode": "local application capture",
+  "prepared_utc": "2026-12-23T01:58:57.437122+00:00",
+  "pages": [
+    "home",
+    "catalog",
+    "orbit",
+    "tracking",
+    "passes",
+    "coverage",
+    "emergency",
+    "dynamics",
+    "sensitivity",
+    "ml",
+    "validation",
+    "reports",
+    "tests"
+  ],
+  "note": "Historical and synthetic examples may be present. Not scientific acceptance evidence."
+}
