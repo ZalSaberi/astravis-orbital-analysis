@@ -42,6 +42,27 @@ class PolishQtTests(unittest.TestCase):
     def setUpClass(cls):
         os.environ.setdefault('QT_QPA_PLATFORM','offscreen')
         cls.app=QApplication.instance() or QApplication([])
+    def assert_sidebar_brand(self, w, artwork_type):
+        from PyQt6.QtWidgets import QLabel
+        brand = w.brand
+        self.assertTrue(brand.isVisible())
+        self.assertEqual(brand.minimumSize(), brand.maximumSize())
+        self.assertTrue(w.side.rect().contains(brand.mapTo(w.side, brand.rect().topLeft())))
+        self.assertTrue(w.side.rect().contains(brand.mapTo(w.side, brand.rect().bottomRight())))
+        if (ROOT / 'assets/branding/logo_square.png').is_file():
+            self.assertIsInstance(brand, QLabel)
+            pixmap = brand.pixmap()
+            self.assertIsNotNone(pixmap)
+            self.assertFalse(pixmap.isNull())
+            self.assertGreaterEqual(brand.width(), 80)
+            self.assertGreaterEqual(brand.height(), 80)
+            self.assertLessEqual(pixmap.deviceIndependentSize().width(), brand.contentsRect().width() + 1)
+            self.assertLessEqual(pixmap.deviceIndependentSize().height(), brand.contentsRect().height() + 1)
+        else:
+            self.assertIsInstance(brand, artwork_type)
+            self.assertEqual((brand.width(), brand.height()), LOGO_SIZE)
+            self.assertTrue(brand.renderer().isValid())
+
     def test_artwork_fixed_all_pages_and_themes(self):
         from ui.main_window import MainWindow
         from ui.visual_widgets import BrandArtwork
@@ -51,12 +72,31 @@ class PolishQtTests(unittest.TestCase):
                 w.resize(width,height);self.app.processEvents()
                 for key in w.index:
                     w.navigate(key);self.app.processEvents();page=w.stack.currentWidget()
-                    marks=page.findChildren(BrandArtwork);self.assertEqual(len(marks),1,key)
-                    mark=marks[0];self.assertTrue(mark.renderer().isValid());self.assertEqual((mark.width(),mark.height()),FOOTER_SIZE)
-                    self.assertTrue(mark.isVisible());self.assertTrue(page.rect().contains(mark.mapTo(page,mark.rect().bottomRight())),key)
-                self.assertEqual((w.brand.width(),w.brand.height()),LOGO_SIZE)
-                self.assertTrue(w.brand.renderer().isValid())
-                w.toggle_theme();self.assertTrue(w.brand.renderer().isValid())
+                    marks = page.findChildren(BrandArtwork)
+                    if key == 'home':
+                        from PyQt6.QtWidgets import QLabel, QFrame
+                        self.assertEqual(len(marks), 0, 'Home uses RFP cards, not the old footer emblem')
+                        cards = page.findChildren(QFrame, 'rfpTarget')
+                        values = page.findChildren(QLabel, 'rfpValue')
+                        self.assertEqual(len(cards), 2)
+                        self.assertEqual(len(values), 2)
+                        self.assertEqual({v.text() for v in values}, {'≤ 10 s', '≤ 30 s'})
+                        for widget in [*cards, *values]:
+                            self.assertTrue(widget.isVisible(), key)
+                            self.assertTrue(page.rect().contains(widget.mapTo(page, widget.rect().topLeft())), key)
+                            self.assertTrue(page.rect().contains(widget.mapTo(page, widget.rect().bottomRight())), key)
+                    else:
+                        self.assertEqual(len(marks), 1, key)
+                        mark = marks[0]
+                        self.assertTrue(mark.renderer().isValid())
+                        self.assertEqual((mark.width(), mark.height()), FOOTER_SIZE)
+                        self.assertTrue(mark.isVisible())
+                        self.assertTrue(page.rect().contains(mark.mapTo(page, mark.rect().topLeft())), key)
+                        self.assertTrue(page.rect().contains(mark.mapTo(page, mark.rect().bottomRight())), key)
+                self.assert_sidebar_brand(w, BrandArtwork)
+                w.toggle_theme()
+                self.app.processEvents()
+                self.assert_sidebar_brand(w, BrandArtwork)
             w.navigate('home');self.app.processEvents();self.assertFalse(w.hero.grab().isNull())
             w.toggle_sidebar();self.assertFalse(w.side.isVisible());w.toggle_sidebar();self.assertTrue(w.side.isVisible())
         finally:w.close()

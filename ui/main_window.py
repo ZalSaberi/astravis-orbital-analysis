@@ -15,9 +15,10 @@ from .theme import stylesheet
 from .charts import views
 from .visual_widgets import Banner,ZoomChart,BrandArtwork
 from .tracking_page import TrackingPage
+from .phase15_display import phase15_state, reference_rows, maximum_discrepancy, PASS, TIMING, READY
 from .fonts import setup_fonts,active as font_families
 from . import runs
-from .overview_identity import creator_card, navigation_area, add_rfp_requirements, recorded_tests, recorded_validation
+from .overview_identity import creator_card, navigation_area, add_rfp_requirements, recorded_tests
 # ASTRAVIS_OVERVIEW_IDENTITY_V1
 from PyQt6.QtWidgets import QFormLayout,QInputDialog
 
@@ -86,7 +87,7 @@ class MainWindow(QMainWindow):
             for k,title in items:
                 b=button(title,lambda checked=False,k=k:self.navigate(k)); b.setObjectName('nav'); b.setCheckable(True); nav_layout.addWidget(b); self.nav[k]=b; self.nav_titles[k]=title; b.setToolTip(title)
             nav_layout.addSpacing(5)
-        nav_layout.addStretch(); self.creator_info = creator_card('v0.14.0'); sl.addWidget(self.creator_info); shell.addWidget(side)
+        nav_layout.addStretch(); self.creator_info = creator_card('v0.16.1'); sl.addWidget(self.creator_info); shell.addWidget(side)
         main=QVBoxLayout(); main.setSpacing(0); shell.addLayout(main,1)
         top=QFrame(); top.setObjectName('topbar'); tl=QHBoxLayout(top); tl.setContentsMargins(18,7,18,7)
         tl.addWidget(button('☰',self.toggle_sidebar)); self.crumb=label('Workspace / Overview','muted'); self.crumb.setMinimumWidth(0); self.crumb.setSizePolicy(QSizePolicy.Policy.Ignored,QSizePolicy.Policy.Preferred); tl.addWidget(self.crumb,1); tl.addStretch(); self.status=label('Ready • Offline workspace','status'); tl.addWidget(self.status)
@@ -124,7 +125,7 @@ class MainWindow(QMainWindow):
         w,l=self.base('Mission overview','An integrated research workspace for historical and synthetic geometric orbital analysis.')
         hero=Banner(); self.hero=hero; l.addWidget(hero,3)
         self.cards=[]; row=hrow()
-        for name,value,desc in [('ANALYSIS CAPACITY','100','RFP minimum: 50 satellites'),('ANALYSIS WINDOW','7 days','Configurable duration'),('SOFTWARE QUALITY','—','Last recorded test results'),('SCIENTIFIC VALIDATION','Pending','Independent reference')]:
+        for name,value,desc in [('ANALYSIS CAPACITY','100','Synthetic stress test; RFP: 50'),('ANALYSIS WINDOW','7 days','Configurable duration'),('SOFTWARE QUALITY','—','Last recorded test results'),('SCIENTIFIC VALIDATION','Pending','Submitted reference evidence')]:
             p,pl=panel(); pl.addWidget(label(name,'eyebrow')); val=label(value,'metric'); pl.addWidget(val); pl.addWidget(label(desc,'muted',True)); pl.setAlignment(Qt.AlignmentFlag.AlignTop); self.cards.append(val); row.addWidget(p,1)
         l.addLayout(row)
         bottom=hrow(); p,pl=panel(); pl.addWidget(label('Model comparison','section')); pl.addWidget(label('MAE • percentage points • lower is better','muted')); self.model_rows=[]
@@ -132,21 +133,29 @@ class MainWindow(QMainWindow):
             r=hrow(); r.addWidget(label(name)); r.addStretch(); v=label('—','status'); r.addWidget(v); pl.addLayout(r); bar=QProgressBar(); bar.setRange(0,1000); bar.setTextVisible(False); pl.addWidget(bar); self.model_rows.append((v,bar))
         bottom.addWidget(p,1)
         p,pl=panel(); pl.addWidget(label('Simulation performance','section')); self.bench_labels=[]
-        for t in ('50 satellites / 1 day','100 satellites / 7 days'):
+        for t in ('Real 50 / 24 h · max runtime','Max reference timing difference'):
             r=hrow(); r.addWidget(label(t,'muted',True)); r.addStretch(); value=label('—','numeric'); r.addWidget(value); self.bench_labels.append(value); pl.addLayout(r)
-        pl.addWidget(label('Latest local timing · not formal acceptance','muted',True)); pl.addStretch(1); add_rfp_requirements(pl)
+        self.phase15_note=label('Phase 15 evidence pending','muted',True); pl.addWidget(self.phase15_note); pl.addStretch(1); add_rfp_requirements(pl)
+        self.rfp_note=next((x for x in p.findChildren(QLabel) if x.text().startswith('Targets only')),None)
+        if self.rfp_note is not None: self.rfp_note.setText('RFP targets · final approval is external.')
         bottom.addWidget(p,1); l.addLayout(bottom,2); return w
     def refresh_home(self):
         metrics=model_metrics(); quality,detail=recorded_tests(ROOT); self.cards[2].setText(quality); self.cards[2].setToolTip(detail)
-        for i,stem in enumerate(('batch_50_1d','batch_100_7d')):
-            candidates=[ROOT/'output'/f'{stem}.json',*(ROOT/'output/runs').glob(f'passes-*/output/{stem}.json')]; valid=[]
-            for f in candidates:
-                if 'runs' in f.parts and not (f.parent.parent/'manifest.json').exists(): continue
-                try:
-                    info=json.loads(f.read_text()); valid.append((f.stat().st_mtime,float(info['max_seconds'])))
-                except (OSError,ValueError,TypeError,KeyError): pass
-            self.bench_labels[i].setText(f'{max(valid)[1]:.3f} s' if valid else '—')
-        validation_status,validation_detail=recorded_validation(ROOT); self.cards[3].setText(validation_status); self.cards[3].setToolTip(validation_detail)
+        evidence, detail=phase15_state(ROOT)
+        self.bench_labels[0].setText('—'); self.bench_labels[1].setText('—')
+        if evidence:
+            b=evidence['benchmark']; worst=maximum_discrepancy(evidence)
+            if b['status']==TIMING: self.bench_labels[0].setText(f"{b['max_seconds']:.6f} s")
+            if worst is not None: self.bench_labels[1].setText(f'{worst:.6f} s')
+            refs=evidence['references']; n=sum(r['status']==PASS for r in refs.values())
+            self.cards[3].setText(f'{n}/2 pass'); self.cards[3].setToolTip(evidence['status']+' · not formal acceptance')
+            if evidence['status']==READY:
+                self.phase15_note.setText(f"50 real objects · 100 cases · {refs['STK']['matched']} matched per reference")
+            else: self.phase15_note.setText('Phase 15 · '+evidence['status'].replace('_',' ').lower())
+            self.phase15_note.setToolTip('Reported on local test PC; geometry only; final approval is external.')
+        else:
+            self.cards[3].setText('Pending'); self.cards[3].setToolTip(detail)
+            self.phase15_note.setText('Phase 15 evidence unavailable · run audit'); self.phase15_note.setToolTip(detail)
         scale=max([x[1] for x in metrics]+[1])
         for i,(val,bar) in enumerate(self.model_rows):
             val.setText(f'{metrics[i][1]:.3f} pp' if metrics else '—'); bar.setValue(round(1000*metrics[i][1]/scale) if metrics else 0)
@@ -180,7 +189,7 @@ class MainWindow(QMainWindow):
         form.setColumnStretch(0,1); form.setColumnStretch(1,1)
         if key=='orbit': pl.addWidget(label('ID 0 uses historical ISS. Select catalog record from Records.','muted',True))
         if key=='ml': pl.addWidget(label('Training Lab · regenerate only when needed.','muted',True))
-        if not fields: pl.addWidget(label('Uses the existing offline historical workflow.','muted',True))
+        if not fields: pl.addWidget(label('Phase 15 evidence is read locally; legacy experiments remain separate.' if key=='validation' else 'Uses the existing offline workflow.','muted',True))
         pl.addLayout(form)
         if adv.count():
             advanced.hide(); expand=button('Advanced settings ▾',lambda checked=False:None); expand.setCheckable(True); expand.toggled.connect(advanced.setVisible); pl.addWidget(expand); pl.addWidget(advanced)
@@ -200,7 +209,7 @@ class MainWindow(QMainWindow):
             tablepage=QWidget(); tablelayout=QVBoxLayout(tablepage); tablelayout.setContentsMargins(4,4,4,4)
             if key=='catalog': tablelayout.addWidget(button('Analyze selected record',self.analyze_selected_catalog,True))
             if key=='validation':
-                tablelayout.addWidget(button('Import / compare reference CSV',self.compare_reference)); self.validation_selector=QComboBox(); self.validation_selector.addItems(['Reference overview','STK matched windows','Orekit matched windows','Internal self-check windows']); tablelayout.addWidget(self.validation_selector); self.validation_selector.currentTextChanged.connect(lambda *_:self.refresh_charts('validation'))
+                tablelayout.addWidget(button('Legacy CSV comparison',self.compare_reference)); self.validation_selector=QComboBox(); self.validation_selector.addItems(['Phase 15 · reference overview','Phase 15 · STK matched windows','Phase 15 · Orekit matched windows','Legacy · reference overview','Legacy · STK matched windows','Legacy · Orekit matched windows','Internal self-check windows']); tablelayout.addWidget(self.validation_selector); self.validation_selector.currentTextChanged.connect(lambda *_:self.refresh_charts('validation'))
             summary=label('No results yet','muted',True); tablelayout.addWidget(summary); self.result_labels[key]=summary
             filt=QLineEdit(); filt.setPlaceholderText('Filter displayed rows'); tablelayout.addWidget(filt); self.table_filters[key]=filt
             table=QTableWidget(); table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers); table.setAlternatingRowColors(True); table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows); table.setSortingEnabled(True); table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Interactive); tablelayout.addWidget(table,1); self.data_tables[key]=table
@@ -317,16 +326,28 @@ class MainWindow(QMainWindow):
                 summary.setText(f'{len(matched_ids)} matching objects · {len(rows)} matching records · {len(indexes)} total local objects' if rows else 'No matching satellite found in local catalog. Import a file or use Online Data Center.')
             elif key=='validation':
                 headers=['Reference','Status','Matched','Max AOS (s)','Max LOS (s)','Duration RMSE (s)','Peak RMSE (deg)']
-                from scientific_acceptance import audit
-                evidence=audit(ROOT/'output/validation')
-                for provider,m in evidence['references'].items():
-                    rows.append([provider,m['status'],m.get('matched','—'),m.get('aos',{}).get('max_abs_s'),m.get('los',{}).get('max_abs_s'),m.get('duration_error_s',{}).get('rmse'),m.get('peak_error_deg',{}).get('rmse')])
-                summary.setText(evidence['status']+' · canonical sealed CSVs in output/validation · not certified.')
                 selection=self.validation_selector.currentIndex()
-                if selection:
-                    prefix=('stk','orekit','self_check')[selection-1]
+                if selection in (0,1,2):
+                    evidence, detail=phase15_state(ROOT)
+                    if evidence is None: summary.setText('Phase 15 unavailable: '+detail)
+                    elif selection==0:
+                        rows=reference_rows(evidence)
+                        summary.setText(evidence['status']+' · submitted reports / final approval external.')
+                    else:
+                        provider=('STK','Orekit')[selection-1]
+                        if evidence['references'][provider]['status']!=PASS: raise ValueError('Reference is not a recorded numerical pass')
+                        _,(headers,rows)=preview('phase15/'+provider.lower()+'_details.csv',ROOT,limit=5000)
+                        summary.setText(f'Phase 15 · {provider} saved details · {len(rows)} rows · review evidence in Reports.')
+                elif selection==3:
+                    from scientific_acceptance import audit
+                    evidence=audit(ROOT/'output/validation')
+                    for provider,m in evidence['references'].items():
+                        rows.append([provider,m['status'],m.get('matched','—'),m.get('aos',{}).get('max_abs_s'),m.get('los',{}).get('max_abs_s'),m.get('duration_error_s',{}).get('rmse'),m.get('peak_error_deg',{}).get('rmse')])
+                    summary.setText('Legacy · '+evidence['status']+' · not Phase 15 evidence.')
+                else:
+                    prefix=('stk','orekit','self_check')[selection-4]
                     _,(headers,rows)=preview('validation/'+prefix+'_details.csv',ROOT,limit=5000)
-                    summary.setText(('Internal artificial windows · NOT independent validation' if prefix=='self_check' else 'Saved external details · confirm current manifest and evidence in Reference overview')+f' · {len(rows)} rows')
+                    summary.setText(('Internal artificial windows · NOT independent validation' if prefix=='self_check' else 'Legacy external details · not Phase 15')+f' · {len(rows)} rows')
             elif root:
                 from .charts import load
                 if key=='orbit':
@@ -433,13 +454,19 @@ class MainWindow(QMainWindow):
         self.logs[self.active].appendPlainText('\n'+status)
         if ok and self.expected: self.logs[self.active].appendPlainText('Expected reports: '+', '.join(self.expected))
         key=self.active
+        if key=='tests' and self.last_action=='tests':
+            try:
+                target=ROOT/'output/test-results-current.txt'; target.parent.mkdir(exist_ok=True)
+                report=self.logs[key].toPlainText() if not self.cancelled else 'Cancelled — no completed current test result.\n'
+                temp=target.with_suffix('.tmp'); temp.write_text(report,encoding='utf-8'); temp.replace(target)
+            except OSError as exc: self.logs[key].appendPlainText('Could not save test transcript: '+str(exc))
         if ok and self.run_folder:
             try:
                 if runs.signature(key,self.pending_values,ROOT)!=self.run_digest: raise ValueError('Input changed during run.')
                 runs.finish(self.run_folder,key,self.pending_values,self.run_digest,self.expected)
             except (OSError,ValueError) as e: ok=False; status='Output rejected'; self.logs[key].appendPlainText(str(e))
         if ok: self.last_values[key]=self.pending_values; self.refresh_charts(key)
-        if self.last_action=='external_compare' and not self.cancelled: self.refresh_charts(key); self.result_tabs[key].setCurrentIndex(2)
+        if self.last_action=='external_compare' and not self.cancelled: self.validation_selector.setCurrentIndex(3); self.refresh_charts(key); self.result_tabs[key].setCurrentIndex(2)
         if key=='ml' and self.last_action in ('predict','predict_physics') and ok:
             result=json.loads((ROOT/'output/ml/full/estimate.json').read_text(encoding='utf8')); actual=result['physics_percent']; msg=f"ML estimate: {result['estimated_percent']:.2f}%"+('  |  SGP4: —' if actual is None else f"  |  SGP4: {actual:.2f}%  |  Difference: {result['delta_pp']:+.2f} pp")
             self.pred_result.setText(msg+'\nExperimental approximation; not communication availability.\nFixed longitude: '+str(result['assumptions']['longitude_deg'])+'° | historical UTC: '+result['assumptions']['start_utc']); self.result_tabs[key].setCurrentIndex(2)

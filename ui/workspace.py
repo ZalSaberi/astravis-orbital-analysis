@@ -21,8 +21,8 @@ PAGES = {
         [('hours','Duration (hours)','24',('6','12','24'),None),('factor','Factor','all',('all','altitude_km','inclination_deg','count','phase_fraction','mask_deg'),None)], [('Run experiment','sensitivity')]),
     'ml': ('Machine learning lab', 'Experimental surrogate for simulated coverage only. No operational forecast.',
         [('mode','Dataset','full',('smoke','full'),None)], [('Generate & train','ml'),('Reuse verified dataset','ml_reuse')]),
-    'validation': ('Scientific validation', 'Internal self-check and reference preparation. External STK / Orekit acceptance is separate.',
-        [], [('Self-check','self_check'),('Prepare synthetic cases','prepare'),('Compute ASTRAVIS results','compute'),('Audit submitted evidence','acceptance_audit')]),
+    'validation': ('Scientific validation', 'Phase 15 submitted real-data evidence · legacy experiments separate · not formal acceptance.',
+        [], [('Audit Phase 15 evidence','phase15_audit'),('Legacy self-check','self_check'),('Legacy synthetic cases','prepare'),('Legacy compute','compute')]),
     'tests': ('Diagnostics', 'Run the full regression suite using this same Python interpreter.', [], [('Run all tests','tests')]),
 }
 
@@ -61,6 +61,7 @@ def arguments(action, values=None):
     if action in ('ml','ml_reuse'): return ['ml_demo.py','--mode',v['mode']]+(['--reuse'] if action=='ml_reuse' else [])
     if action in ('self_check','prepare','compute'): return ['validation_demo.py',action.replace('_','-')]
     if action=='acceptance_audit': return ['scientific_acceptance.py']
+    if action=='phase15_audit': return ['phase15.py','audit']
     if action=='tests': return ['-m','unittest','discover','-s','tests','-v']
     raise ValueError('Unknown workspace action')
 
@@ -80,6 +81,7 @@ def outputs(action, v):
     if action=='prepare': return ['validation/manifest.json','validation/reference_template.csv']
     if action=='compute': return ['validation/astravis.csv','validation/astravis.meta.json','validation/astravis.peaks.csv','validation/astravis.peaks.csv.meta.json']
     if action=='acceptance_audit': return ['validation/acceptance_report.json','validation/acceptance_summary.csv']
+    if action=='phase15_audit': return ['phase15/phase15_acceptance.json','phase15/phase15_summary.csv']
     return []
 
 def report_files(root=ROOT):

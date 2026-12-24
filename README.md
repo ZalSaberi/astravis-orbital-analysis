@@ -118,7 +118,7 @@ The project focuses on a civilian emergency-communication planning research use 
 | 🧮 **Orbit Dynamics** | Numerical two-body and J2 comparisons with SGP4 |
 | 🎚️ **Sensitivity Lab** | Controlled changes to research scenario parameters |
 | 🧠 **Machine Learning** | Experimental coverage regression and model evaluation |
-| 🧪 **Validation** | Scientific checks and earlier reference-comparison workspace |
+| 🧪 **Validation** | Phase 15 submitted evidence and separate legacy scientific checks |
 | 📁 **Reports & Exports** | Local CSV/JSON/SVG outputs and run records |
 | 🛠️ **Diagnostics** | Automated software tests and local engineering checks |
 
@@ -215,35 +215,36 @@ See the [Windows user guide](docs/phase16/04-WINDOWS-USER-GUIDE.md) for the page
 
 ## Scientific verification
 
-The primary project requirements are geometric-access predictions, support for at least 50 satellites and a documented independent comparison. The team has chosen to retain **both STK and Orekit** as independent references, although the original RFP requires one.
+**Submitted evidence — 23 December 2026.** The original RFP requests at least 50 LEO objects, a typical computation within 10 seconds, and timing differences of no more than 30 seconds against one independent reference. The team additionally completed comparison against both STK and Orekit.
 
-| Requirement | Target | Current evidence |
+| Requirement | Target | Submitted result |
 | :--- | :---: | :--- |
-| Analysis capacity | ≥ 50 satellites | Internal synthetic batch demonstrated; real frozen dataset pending |
-| Typical computation time | ≤ 10 s | Preliminary synthetic benchmark completed; real-data acceptance pending |
-| Access timing difference | ≤ 30 s | Independent comparison pending |
-| STK comparison | Required by team | Adapter prepared; actual reference execution pending |
-| Orekit comparison | Required by team | Java module compiled successfully in the reported environment; actual reference execution pending |
-| Phase 15 checks | Pass | 13/13 reported successful on developer system |
+| Frozen public GP dataset | ≥ 50 objects | 50 real orbital objects from CelesTrak |
+| Typical computation | ≤ 10 s | 0.278115100 s maximum, five local runs |
+| Access timing difference | ≤ 30 s | 0.331733 s maximum across both references |
+| Independent comparisons | ≥ 1 reference | STK 11.2.0 and Orekit 13.1.4 |
+| Matched access windows | — | 261/261 per reference; 260 complete |
+| Software regression | — | 322/322 recorded on Windows, before this display update |
 
-<details>
-<summary><b>Preliminary internal research results — not scientific acceptance</b></summary>
+| Comparison metric | STK 11.2.0 | Orekit 13.1.4 |
+| :--- | ---: | ---: |
+| Max AOS difference (s) | 0.331733 | 0.331596 |
+| Max LOS difference (s) | 0.293441 | 0.293303 |
+| Mean absolute AOS difference (s) | 0.049945456 | 0.050072958 |
+| Mean absolute LOS difference (s) | 0.049654062 | 0.049504708 |
+| Duration RMSE (s) | 0.080249088 | 0.080224295 |
+| Peak elevation RMSE (deg) | 0.003175034 | 0.004074574 |
+| Missed / extra / ambiguous windows | 0 / 0 / 0 | 0 / 0 / 0 |
 
-<br>
+The benchmark covered a 24-hour single-site geometric scenario, 50 real orbital objects and a 10-degree elevation mask. Five local computations averaged 0.277098460 seconds; the reported timing excludes online downloads. Reference comparisons used 100 cases (10 and 30 degree masks), the common frozen TLE dataset, and operator-attested independent reference settings. These results were obtained while development in Iran faced substantial Internet access difficulties; local engine timings are not Internet performance measurements.
 
-| Recorded internal experiment | Result |
-| :--- | :--- |
-| 50 synthetic satellites / 24 h | ~0.397 s |
-| 100 synthetic satellites / 7 days | ~2.881 s |
-| Experimental Random Forest holdout MAE | 6.237 percentage points |
-| Earlier software regression suite | 289/289 reported |
+**Status:** `SUBMITTED_EVIDENCE_READY_FOR_REVIEW`. Both reference reports record `PASS_ON_SUBMITTED_REFERENCE`; the benchmark records `TIMING_ON_SUBMITTED_REPORT_OK`. These are numerical comparisons, not observed orbit truth, guaranteed communication availability or formal RFP acceptance. Final approval remains external. The public dataset is supported by operator declaration and integrity hashes, not cryptographic source authentication.
 
-These are historical, scenario-dependent local results. The timings are from the supplied v0.14 report archive; the ML evaluation used fictional scenarios. The regression count is not the latest full-suite certification. None of these numbers substitutes for the frozen real-data benchmark or either independent reference run.
+The desktop Overview and Validation workspace read the local Phase 15 report and check its associated evidence hashes. Missing or inconsistent evidence is shown as unavailable rather than a numerical pass. The original reports and raw data remain under `output/phase15/` and are not distributed by this display update. Legacy synthetic results remain separate.
 
-</details>
-
-> [!NOTE]
-> Phase 15 is CLI-first. The desktop validation dashboard can display earlier internal reports; consult `output/phase15/phase15_acceptance.json` for the latest Phase 15 evidence when generated. Formal acceptance is not claimed.
+```powershell
+.\.venv\Scripts\python.exe phase15.py audit
+```
 
 Read the [dual-reference workflow](PHASE15-REAL-VALIDATION.md), [scientific methodology](docs/phase16/02-SCIENTIFIC-METHOD.md) and [verification register](docs/phase16/05-VERIFICATION.md).
 

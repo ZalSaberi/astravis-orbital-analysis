@@ -240,14 +240,48 @@ def views(key, values, root=ROOT, light=False):
                     y=83+i*48+j*20;x=center+v*210/span; c=COLORS[j];body+=text(24,y+12,name,11)+f'<rect x="{min(x,center)}" y="{y}" width="{abs(x-center)}" height="12" rx="3" fill="{c}"/>'+text(696,y+12,f'{v:+.2f} pp',10,anchor='end')+hit((x+center)/2,y+6,f'{name}: {v:+.3f} pp')
             body+=text(center,364,'0 pp · baseline',11,anchor='middle');return frame('Sensitivity tornado','Paired low/high deviations · sorted by range',body,light)
         add('Tornado summary',tornado)
+    elif key=='tests':
+        from .overview_identity import recorded_tests
+        def test_card():
+            value,detail=recorded_tests(root)
+            return frame('Software regression','Last completed local unittest transcript',text(24,125,'PASSED / TOTAL',14)+text(24,200,value,62,'#F5F3FF')+text(24,250,detail,13)+text(24,332,'Software tests do not establish scientific or operational acceptance.',12),light)
+        add('Regression summary',test_card)
     elif key=='validation':
+        from .phase15_display import phase15_state, PASS, TIMING, READY
+        def phase15_card():
+            r,detail=phase15_state(root)
+            if r is None:
+                return frame('Phase 15 evidence unavailable','No numerical pass inferred from missing or stale local files',text(24,112,'Run the Phase 15 audit and refresh.',20,'#FFC28C')+text(24,150,'See Data & details for the specific reason.',13),light)
+            body=''
+            for i,(name,ref) in enumerate(r['references'].items()):
+                y=75+i*83
+                body+=f'<rect x="24" y="{y}" width="672" height="74" rx="8" fill="#514A88" opacity=".55"/>'+text(38,y+22,name+' · '+str(ref.get('reference_provenance',{}).get('version','')),15,'#F5F3FF')
+                if ref['status']==PASS:
+                    body+=text(678,y+22,'NUMERICAL PASS',13,'#62E1D2','end')+text(38,y+44,f"Max AOS: {ref['aos']['max_abs_s']:.6f} s   |   Max LOS: {ref['los']['max_abs_s']:.6f} s",14)+text(38,y+63,f"{ref['matched']} matched · {ref['missed']} missed · {ref['extra']} extra · {ref['ambiguous_rows']} ambiguous",12)
+                else: body+=text(38,y+47,ref['status'],14,'#FFC28C')
+            b=r['benchmark']; body+=text(24,267,'RFP: timing difference ≤ 30 s  |  computation ≤ 10 s',15,'#F5F3FF')
+            body+=text(24,294,f"50 real objects / 24 h · max {b['max_seconds']:.6f} s / 5 runs" if b['status']==TIMING else 'Benchmark: '+b['status'],14)
+            body+=text(24,326,'Submitted evidence ready for review' if r['status']==READY else r['status'],15,'#FFC28C')+text(24,350,'Geometric agreement only · no formal acceptance or observed orbit truth.',12)
+            return frame('Dual-reference scientific comparison','Phase 15 · frozen public GP dataset · 100 cases',body,light)
+        add('Phase 15 · scientific dashboard',phase15_card)
+        def phase15_errors():
+            r,detail=phase15_state(root)
+            if r is None: raise ValueError(detail)
+            pairs=[(name+' '+metric.upper(),ref[metric]['max_abs_s']) for name,ref in r['references'].items() if ref['status']==PASS for metric in ('aos','los')]
+            return bar('Maximum timing discrepancies','Phase 15 · submitted references · RFP ≤ 30 s',pairs,'s')
+        add('Phase 15 · timing discrepancies',phase15_errors)
+        def phase15_timing():
+            r,detail=phase15_state(root)
+            if r is None or r['benchmark']['status']!=TIMING: raise ValueError(detail or 'Benchmark not ready')
+            return bar('Real-data batch performance','50 objects / 24 h · 5 local runs · target ≤ 10 s',[(f'Run {i+1}',v) for i,v in enumerate(r['benchmark']['seconds'])],'s')
+        add('Phase 15 · five benchmark runs',phase15_timing)
         def acceptance_card():
             from scientific_acceptance import audit
             r=audit(root/'output/validation'); body=''
             for i,(name,status) in enumerate([(n,v['status']) for n,v in r['references'].items()]+[('Benchmark',r['benchmark']['status'])]):
                 y=81+i*66; body+=f'<rect x="24" y="{y}" width="672" height="55" rx="8" fill="#514A88" opacity=".55"/>'+text(38,y+20,name,12)+text(38,y+42,status,16,'#F5F3FF')
             body+=text(24,311,r['status'],15,'#FFC28C')+text(24,338,'Formal acceptance: not certified · submitted evidence only',12)
-            return frame('Scientific acceptance','Independent reference evidence · archival research',body,light)
+            return frame('Legacy scientific acceptance','Earlier output/validation · not Phase 15',body,light)
         add('Acceptance dashboard',acceptance_card)
         add('Self-check errors',lambda:bar('Internal self-check','Artificial windows · NOT external validation',[(k.upper(),read('validation/self_check_report.json')[k]['max_abs_s']) for k in ('aos','los')],'s'))
         from validation import digest

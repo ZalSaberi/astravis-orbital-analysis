@@ -117,23 +117,53 @@ class OrbitCanvas(QWidget):
 class SkyCanvas(QWidget):
     def __init__(self):
         super().__init__();self.report=None;self.index=0;self.selected=None;self.setMinimumSize(120,120)
+        self.setToolTip('Faint paths: sampled above-horizon arcs. Bright paths: samples above the elevation mask. Dots: current sample. No RF link is implied.')
     def paintEvent(self,e):
-        p=QPainter(self);p.setRenderHint(QPainter.RenderHint.Antialiasing);p.fillRect(self.rect(),QColor('#11142F'));w,h=self.width(),self.height();r=min(w,h)*.38;cx,cy=w/2,h/2
-        p.setFont(QFont('Inter',10));p.setPen(QColor('#D8D0FF'));p.drawText(QRectF(10,4,w-20,25),Qt.AlignmentFlag.AlignLeft,'SKYPLOT / geometric elevation · north up')
+        from .skyplot_geometry import angles, polar_xy, visible_segments
+        p=QPainter(self);p.setRenderHint(QPainter.RenderHint.Antialiasing);p.fillRect(self.rect(),QColor('#11142F'));w,h=self.width(),self.height()
+        r=max(1.,min((w-50)/2,(h-100)/2));cx,cy=w/2,h/2
+        p.setFont(QFont('Inter',10));p.setPen(QColor('#D8D0FF'));p.drawText(QRectF(8,4,w-16,23),Qt.AlignmentFlag.AlignLeft,'SKYPLOT / sampled geometric elevation')
         p.setBrush(Qt.BrushStyle.NoBrush)
         for el in (0,30,60):
-            rr=r*(90-el)/90;p.setPen(QPen(QColor('#53577D'),1));p.drawEllipse(QPointF(cx,cy),rr,rr);p.drawText(QPointF(cx+5,cy-rr+12),str(el)+'°')
-        p.drawLine(QPointF(cx-r,cy),QPointF(cx+r,cy));p.drawLine(QPointF(cx,cy-r),QPointF(cx,cy+r))
+            rr=r*(90-el)/90;p.setPen(QPen(QColor('#53577D'),1));p.drawEllipse(QPointF(cx,cy),rr,rr);p.setPen(QColor('#B9B7D9'));p.drawText(QPointF(cx+5,cy-rr+13),str(el)+'°')
+        p.setPen(QPen(QColor('#53577D'),1));p.drawLine(QPointF(cx-r,cy),QPointF(cx+r,cy));p.drawLine(QPointF(cx,cy-r),QPointF(cx,cy+r))
+        p.setPen(QColor('#D8D0FF'))
         for label,x,y in [('N',0,-1),('E',1,0),('S',0,1),('W',-1,0)]:p.drawText(QRectF(cx+x*(r+15)-9,cy+y*(r+15)-9,18,18),Qt.AlignmentFlag.AlignCenter,label)
-        if not self.report or 'station' not in self.report:return
-        mask=self.report['station']['mask'];mr=r*(90-mask)/90;p.setPen(QPen(QColor('#FFC28C'),1,Qt.PenStyle.DashLine));p.drawEllipse(QPointF(cx,cy),mr,mr)
-        count=0
+        def footer(message):
+            p.setPen(QColor('#D8D0FF'));p.drawText(QRectF(8,h-43,w-16,40),Qt.AlignmentFlag.AlignCenter.value|Qt.TextFlag.TextWordWrap.value,message)
+        if not self.report or 'station' not in self.report:
+            footer('Build tracks to display the sampled sky paths.');return
+        mask=float(self.report['station']['mask']);mr=r*(90-mask)/90;p.setPen(QPen(QColor('#FFC28C'),1,Qt.PenStyle.DashLine));p.drawEllipse(QPointF(cx,cy),mr,mr)
+        def point(xy):return QPointF(cx+r*xy[0],cy+r*xy[1])
+        count=0;window_has_access=False;window_has_horizon=False
         for i,obj in enumerate(self.report['objects']):
             if self.selected is not None and obj['id']!=self.selected:continue
-            row=obj['rows'][self.index]
-            if len(row)<10 or row[8]<0:continue
-            az,el=row[7:9];rr=r*(90-el)/90;ang=math.radians(az);q=QPointF(cx+rr*math.sin(ang),cy-rr*math.cos(ang));color=QColor(COLORS[i%len(COLORS)]);p.setPen(QPen(color,1));p.setBrush(color);p.drawEllipse(q,5,5);p.drawText(q+QPointF(8,-7),obj['name'][:24]);count+=int(el>=mask)
-        p.setPen(QColor('#D8D0FF'));p.drawText(QRectF(10,h-27,w-20,20),Qt.AlignmentFlag.AlignCenter,f'{count} above {mask:g}° mask · current sample only')
+            rows=obj['rows'];color=QColor(COLORS[i%len(COLORS)])
+            # In replay mode, show sampled paths for the loaded window. Current UTC stays a current-sample view.
+            if self.report.get('mode') in ('historical','catalog'):
+                for level in (0,mask):
+                    segments=visible_segments(rows,level)
+                    if level==0:window_has_horizon|=bool(segments)
+                    if level==mask:window_has_access|=bool(segments)
+                    ink=QColor(color);ink.setAlpha(220 if level==mask else 85);p.setPen(QPen(ink,2.4 if level==mask else 1.4));p.setBrush(ink)
+                    for seg in segments:
+                        if len(seg)==1:p.drawEllipse(point(seg[0]),2,2)
+                        else:
+                            path=QPainterPath(point(seg[0]))
+                            for xy in seg[1:]:path.lineTo(point(xy))
+                            p.setBrush(Qt.BrushStyle.NoBrush);p.drawPath(path);p.setBrush(ink)
+            if not 0<=self.index<len(rows):continue
+            a=angles(rows[self.index])
+            if a is None:continue
+            az,el=a;q=point(polar_xy(az,el));ink=QColor(color);ink.setAlpha(255 if el>=mask else 135)
+            p.setPen(QPen(ink,1));p.setBrush(ink);p.drawEllipse(q,5,5);p.drawText(q+QPointF(8,-7),obj['name'][:24]);count+=int(el>=mask)
+        if self.report.get('mode') in ('historical','catalog'):
+            if not window_has_horizon:message='No above-horizon samples in this loaded window.'
+            elif not window_has_access:message=f'No samples above {mask:g}° mask in this window.'
+            else:message=f'{count} above {mask:g}° now in replay · paths: loaded window'
+        else:message=f'{count} above {mask:g}° mask · current sample only'
+        footer(message)
+
 
 class TrackingPage(QWidget):
     def __init__(self):
@@ -143,7 +173,7 @@ class TrackingPage(QWidget):
         content=QHBoxLayout();content.setSpacing(8);root.addLayout(content,1);side,sl=panel();side.setFixedWidth(242);content.addWidget(side)
         sl.addWidget(text('01 / ORBITAL DATA','eyebrow'));self.mode=QComboBox();self.mode.addItems(['Historical ISS','Catalog replay','Current UTC']);sl.addWidget(self.mode)
         self.objects=QListWidget();self.objects.setSelectionMode(QAbstractItemView.SelectionMode.MultiSelection);self.objects.setFixedHeight(78);sl.addWidget(self.objects)
-        sl.addWidget(btn('Reload local catalog',self.reload));self.start=QLineEdit('2014-01-23T00:00:00+00:00');self.start.setPlaceholderText('ISO UTC start');sl.addWidget(self.start)
+        sl.addWidget(btn('Reload local catalog',self.reload));self.start=QLineEdit('2014-01-23T06:20:00+00:00');self.start.setPlaceholderText('ISO UTC start');sl.addWidget(self.start)
         self.hours=QComboBox();self.hours.addItems(['1','2','4','6']);self.hours.setCurrentText('2');row=QHBoxLayout();row.addWidget(text('Window (h)','muted'));row.addWidget(self.hours);sl.addLayout(row)
         self.build=btn('Build tracks',self.build_tracks,True);sl.addWidget(self.build);self.sync=btn('Sync & track online',self.sync_data);sl.addWidget(self.sync)
         sl.addWidget(btn('Ground station…',self.configure_station));self.cancel=btn('Cancel tracking job',self.cancel_job);self.cancel.setEnabled(False);sl.addWidget(self.cancel)
@@ -158,7 +188,7 @@ class TrackingPage(QWidget):
     def clear_tracks(self):
         self.playing=self.follow=False;self.play.setText('Play');self.live.setText('Follow UTC');self.report=None;self.map.set_report(None);self.globe.set_report(None);self.sky.report=None;self.sky.update();self.table.setRowCount(0);self.clock.setText('UTC —');self.slider.setRange(0,0);self.focus.clear();self.focus.addItem('All objects',None)
     def mode_changed(self,*_):
-        self.clear_tracks();m=self.mode.currentIndex();self.objects.setEnabled(m!=0);self.start.setEnabled(m==1);self.start.setVisible(m==1);self.note.setText(['Historical ISS · January 2014','Select up to 8 objects and an explicit UTC time.','Cached GP elements only · age guard 7 days.'][m])
+        self.clear_tracks();m=self.mode.currentIndex();self.objects.setEnabled(m!=0);self.start.setEnabled(m!=2);self.start.setVisible(m!=2);self.note.setText(['Historical ISS · January 2014','Select up to 8 objects and an explicit UTC time.','Cached GP elements only · age guard 7 days.'][m])
     def reload(self):
         ids={i.data(Qt.ItemDataRole.UserRole) for i in self.objects.selectedItems()};self.objects.clear()
         try:
@@ -213,7 +243,7 @@ class TrackingPage(QWidget):
         if m!='historical' and not 1<=len(ids)<=MAX_OBJECTS:self.note.setText('Select 1–8 catalog objects.');return
         self.folder=ROOT/'output/tracking'/uuid.uuid4().hex;args=['tracking_demo.py','--mode',m,'--hours',self.hours.currentText(),'--output',str(self.folder)]
         if m!='historical':args+=['--ids',*map(str,ids)]
-        if m=='catalog':args+=['--start',self.start.text()]
+        if m in ('historical','catalog'):args+=['--start',self.start.text()]
         args += [x for k,v in zip(('--lat','--lon','--height-m','--mask'),self.station) for x in (k,str(v))]
         self.playing=self.follow=False;self.play.setText('Play');self.live.setText('Follow UTC');self.report=None;self.map.set_report(None);self.globe.set_report(None);self.sky.report=None;self.sky.update();self.table.setRowCount(0);self.clock.setText('UTC —');self.slider.setRange(0,0);self.note.setText('Computing SGP4 samples…');self.launch(args,'track')
     def finished(self,code,status):
